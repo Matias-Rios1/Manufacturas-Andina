@@ -1,242 +1,34 @@
 /**
  * Equipos.js
- * Conecta la página «Equipos» con el resto de las páginas del sitio web.
+ * Página «Equipos» conectada a Supabase.
  *
- * - Menú lateral: navega entre las secciones y marca la sección activa.
- * - Tabla: filtra por estado, ubicación y texto (también con ?buscar=...).
- * - Panel lateral: edita un equipo o registra uno nuevo (el identificador es único y no se modifica).
- * - Importar planilla: lee un CSV, muestra las filas válidas y con observaciones, y confirma la carga.
+ * - Tabla: lista los equipos reales y filtra por estado, ubicación y texto (también con ?buscar=...).
+ * - Panel lateral: edita un equipo o registra uno nuevo. La base de datos genera el código QR
+ *   y rechaza cambios del identificador (disparador preparar_equipo).
+ * - Importar planilla: lee un CSV, muestra filas válidas y con observaciones, y confirma la carga.
  * - Ícono QR de cada fila: abre la etiqueta del equipo en Códigos QR.
  */
 (function () {
   'use strict';
 
-  // Sección que representa esta página en el menú lateral.
-  const PAGINA_ACTUAL = 'equipos';
+  const ui = window.mantto.ui;
+  const datos = window.mantto.datos;
+  const esc = ui.esc;
+  const normalizar = ui.normalizar;
 
-  // Rutas relativas entre las carpetas de src/pages/WebSite/.
-  const RUTAS = {
-    'dashboard': '../Dashboard/Dashboard.html',
-    'equipos': '../Equipos/Equipos.html',
-    'ordenes de trabajo': '../OrdenTrabajo/OrdenTrabajo.html',
-    'inventario': '../Inventario/Inventario.html',
-    'codigos qr': '../CodigoQR/CodigoQR.html',
-    'reportes': '../ReportesAnaliticos/ReportesAnaliticos.html',
-    'configuracion': '../ConfUsers/ConfUsers.html',
-    'centro de ayuda': '../CentroAyuda/CentroAyuda.html'
-  };
-
-  /* ------------------------------ Utilidades ------------------------------ */
-
-  // Minúsculas, sin tildes y con espacios simples.
-  function normalizarTexto(texto) {
-    return texto
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .toLowerCase()
-      .replace(/\s+/g, ' ')
-      .trim();
-  }
-
-  // Deja solo las letras del texto de un enlace del menú (quita íconos y contadores).
-  function etiquetaMenu(texto) {
-    return texto.replace(/[^\p{L}\s]/gu, '').replace(/\s+/g, ' ').trim();
-  }
-
-  // Evita que el texto escrito por el usuario se interprete como HTML.
-  function escaparHtml(texto) {
-    return String(texto)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
-  }
-
-  // Navega a una sección; devuelve false si todavía no existe una página para ella.
-  function irA(seccion, parametros) {
-    const ruta = RUTAS[seccion];
-    if (!ruta) {
-      return false;
-    }
-    const consulta = parametros ? '?' + new URLSearchParams(parametros).toString() : '';
-    window.location.href = ruta + consulta;
-    return true;
-  }
-
-  let temporizadorAviso = null;
-
-  // Mensaje breve en pantalla, sin depender de la hoja de estilos.
-  function mostrarAviso(mensaje) {
-    let aviso = document.getElementById('aviso-navegacion');
-    if (!aviso) {
-      aviso = document.createElement('div');
-      aviso.id = 'aviso-navegacion';
-      aviso.setAttribute('role', 'status');
-      Object.assign(aviso.style, {
-        position: 'fixed',
-        bottom: '24px',
-        left: '50%',
-        transform: 'translateX(-50%)',
-        background: '#142C32',
-        color: '#D5F66A',
-        padding: '12px 20px',
-        borderRadius: '8px',
-        fontSize: '13px',
-        fontWeight: '600',
-        boxShadow: '0 4px 12px rgba(20, 44, 50, 0.25)',
-        zIndex: '1000',
-        opacity: '0',
-        transition: 'opacity 0.2s',
-        pointerEvents: 'none'
-      });
-      document.body.appendChild(aviso);
-    }
-    aviso.textContent = mensaje;
-    aviso.style.opacity = '1';
-    clearTimeout(temporizadorAviso);
-    temporizadorAviso = setTimeout(function () {
-      aviso.style.opacity = '0';
-    }, 2800);
-  }
-
-  // Dibuja la numeración «‹ 1 2 3 … 22 ›» y avisa cuando se elige otra página.
-  function dibujarPaginacion(contenedor, paginaActual, totalPaginas, alCambiar) {
-    const paginas = [];
-    for (let numero = 1; numero <= totalPaginas; numero += 1) {
-      if (numero <= 3 || numero === totalPaginas || Math.abs(numero - paginaActual) <= 1) {
-        paginas.push(numero);
-      } else if (paginas[paginas.length - 1] !== '…') {
-        paginas.push('…');
-      }
-    }
-    contenedor.innerHTML = '';
-    function crearBoton(texto, pagina, activo, deshabilitado, etiqueta) {
-      const boton = document.createElement('button');
-      boton.type = 'button';
-      boton.className = 'btn-pagina' + (activo ? ' active' : '');
-      boton.textContent = texto;
-      boton.disabled = deshabilitado;
-      if (etiqueta) {
-        boton.setAttribute('aria-label', etiqueta);
-      }
-      if (activo) {
-        boton.setAttribute('aria-current', 'page');
-      }
-      boton.addEventListener('click', function () { alCambiar(pagina); });
-      contenedor.appendChild(boton);
-    }
-    crearBoton('‹', paginaActual - 1, false, paginaActual <= 1, 'Página anterior');
-    paginas.forEach(function (pagina) {
-      if (pagina === '…') {
-        const puntos = document.createElement('span');
-        puntos.className = 'puntos-pagina';
-        puntos.textContent = '…';
-        contenedor.appendChild(puntos);
-      } else {
-        crearBoton(String(pagina), pagina, pagina === paginaActual, false, 'Página ' + pagina);
-      }
-    });
-    crearBoton('›', paginaActual + 1, false, paginaActual >= totalPaginas, 'Página siguiente');
-  }
-
-  /* ---------------------------- Menú lateral ----------------------------- */
-
-  function conectarMenuLateral() {
-    document.querySelectorAll('.nav-item').forEach(function (enlace) {
-      const etiqueta = etiquetaMenu(enlace.textContent);
-      const seccion = normalizarTexto(etiqueta);
-      const esActual = seccion === PAGINA_ACTUAL;
-
-      enlace.classList.toggle('active', esActual);
-      if (esActual) {
-        enlace.setAttribute('aria-current', 'page');
-      } else {
-        enlace.removeAttribute('aria-current');
-      }
-
-      enlace.addEventListener('click', function (evento) {
-        evento.preventDefault();
-        if (esActual) {
-          return;
-        }
-        if (!irA(seccion)) {
-          mostrarAviso('La sección «' + etiqueta + '» aún no está disponible.');
-        }
-      });
-    });
-  }
-
-  /* ----------------------- Barra superior (búsqueda y hora) ----------------------- */
-
-  // Búsqueda global: Enter abre Equipos con el texto buscado (o ejecuta alBuscar si se indica).
-  // El atajo Ctrl/⌘ + K lleva el cursor al campo.
-  function conectarBusquedaGlobal(alBuscar) {
-    const campo = document.querySelector('.topbar .search-bar input');
-    if (!campo) {
-      return;
-    }
-    const atajo = document.querySelector('.topbar .search-bar .atajo');
-    if (atajo && !/Mac|iPhone|iPad/.test(navigator.platform || '')) {
-      atajo.textContent = 'Ctrl K';
-    }
-    campo.addEventListener('keydown', function (evento) {
-      if (evento.key !== 'Enter') {
-        return;
-      }
-      const texto = campo.value.trim();
-      if (!texto) {
-        return;
-      }
-      if (alBuscar) {
-        alBuscar(texto);
-      } else {
-        irA('equipos', { buscar: texto });
-      }
-    });
-    document.addEventListener('keydown', function (evento) {
-      if ((evento.ctrlKey || evento.metaKey) && evento.key.toLowerCase() === 'k') {
-        evento.preventDefault();
-        campo.focus();
-        campo.select();
-      }
-    });
-  }
-
-  // Muestra la hora actual en los elementos marcados con data-hora.
-  function mostrarHoraActual() {
-    const hora = new Date().toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit', hour12: false });
-    document.querySelectorAll('[data-hora]').forEach(function (elemento) {
-      elemento.textContent = hora;
-    });
-  }
-
-  /* --------------------------------- Datos --------------------------------- */
-
-  const ESTADOS = {
-    operativo: 'Operativo',
-    en_mantenimiento: 'En mantenimiento',
-    fuera_de_servicio: 'Fuera de servicio'
-  };
+  const ESTADOS = { operativo: 'Operativo', en_mantenimiento: 'En mantenimiento', fuera_de_servicio: 'Fuera de servicio' };
+  const CRITICIDAD = { alta: 'Alta', media: 'Media', baja: 'Baja' };
   const TAMANO_PAGINA = 8;
+  const ICONO_QR = '<svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" stroke="#142C32"><path d="M11.25 10.5V15.75H15.75V12.75H13.5M2.25 2.25H7.5V7.5H2.25V2.25ZM10.5 2.25H15.75V7.5H10.5V2.25ZM2.25 10.5H7.5V15.75H2.25V10.5Z"/></svg>';
 
-  // Equipos de muestra de Planta Norte (en total la planta tiene 128).
-  const equipos = [
-    { id: 'EQ-004', codigo: 'B-04', nombre: 'Bomba centrífuga B-04', ubicacion: 'Línea 02', marca: 'Grundfos', modelo: 'NB 50-200', criticidad: 'Alta', estado: 'operativo', editado: '09:12' },
-    { id: 'EQ-012', codigo: 'C-12', nombre: 'Compresor C-12', ubicacion: 'Sala de aire', marca: 'Atlas Copco', modelo: 'GA 37', criticidad: 'Alta', estado: 'en_mantenimiento', editado: null },
-    { id: 'EQ-008', codigo: 'M-08', nombre: 'Motor eléctrico M-08', ubicacion: 'Línea 01', marca: 'Siemens', modelo: '1LE1 · 15 kW', criticidad: 'Media', estado: 'fuera_de_servicio', editado: null }
-  ];
-
-  // Totales de la planta; se ajustan al registrar equipos o cambiar su estado.
-  const conteos = { total: 128, operativo: 116, en_mantenimiento: 8, fuera_de_servicio: 4 };
-
+  let equipos = [];
   let filtroEstado = 'todos';
   let paginaActual = 1;
-  let seleccionado = null;   // id del equipo abierto en el panel
+  let seleccionado = null;   // identificador del equipo abierto en el panel
   let modoPanel = 'editar';  // 'editar' o 'nuevo'
   let importacionPendiente = [];
 
-  const elementos = {
+  const el = {
     layout: document.getElementById('equipos-layout'),
     cuerpo: document.getElementById('cuerpo-equipos'),
     busqueda: document.getElementById('buscar-equipo'),
@@ -253,6 +45,7 @@
     campoId: document.getElementById('campo-id'),
     nombre: document.getElementById('campo-nombre'),
     campoUbicacion: document.getElementById('campo-ubicacion'),
+    listaUbicaciones: document.getElementById('lista-ubicaciones'),
     criticidad: document.getElementById('campo-criticidad'),
     marca: document.getElementById('campo-marca'),
     modelo: document.getElementById('campo-modelo'),
@@ -263,54 +56,116 @@
     archivo: document.getElementById('archivo-planilla')
   };
 
-  const ICONO_QR = '<svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" stroke="#142C32"><path d="M11.25 10.5V15.75H15.75V12.75H13.5M2.25 2.25H7.5V7.5H2.25V2.25ZM10.5 2.25H15.75V7.5H10.5V2.25ZM2.25 10.5H7.5V15.75H2.25V10.5Z"/></svg>';
+  // Navegación del menú lateral: marca la sección activa y navega entre páginas.
+  const RUTAS = {
+    'dashboard': '../Dashboard/Dashboard.html',
+    'equipos': '../Equipos/Equipos.html',
+    'ordenes de trabajo': '../OrdenTrabajo/OrdenTrabajo.html',
+    'inventario': '../Inventario/Inventario.html',
+    'codigos qr': '../CodigoQR/CodigoQR.html',
+    'reportes': '../ReportesAnaliticos/ReportesAnaliticos.html',
+    'configuracion': '../ConfUsers/ConfUsers.html',
+    'centro de ayuda': '../CentroAyuda/CentroAyuda.html'
+  };
 
-  /* ----------------------------- Indicadores ----------------------------- */
-
-  function porcentaje(parte, total) {
-    return (total ? (parte * 100) / total : 0).toFixed(1).replace('.', ',') + ' % del total';
+  function conectarMenuLateral() {
+    document.querySelectorAll('.nav-item').forEach(function (enlace) {
+      const seccion = ui.normalizar(enlace.textContent.replace(/[^\p{L}\s]/gu, ''));
+      if (seccion === 'codigos qr') {
+        enlace.classList.add('active');
+        enlace.setAttribute('aria-current', 'page');
+      }
+      enlace.addEventListener('click', function (evento) {
+        evento.preventDefault();
+        if (RUTAS[seccion] && seccion !== 'codigos qr') window.location.href = RUTAS[seccion];
+      });
+    });
   }
 
+  /* ------------------------------- Carga de datos ------------------------------- */
+
+  // Convierte una fila de la base de datos al formato que usan la tabla y el panel.
+  function adaptar(fila) {
+    const editado = fila.actualizado_en && fila.creado_en &&
+      new Date(fila.actualizado_en) - new Date(fila.creado_en) > 1000 ? fila.actualizado_en : null;
+    return {
+      uuid: fila.id,
+      id: fila.identificador,
+      nombre: fila.nombre,
+      ubicacion: fila.ubicacion || 'Sin ubicación',
+      marca: fila.marca || '',
+      modelo: fila.modelo || '',
+      criticidad: fila.criticidad || 'media',
+      estado: fila.estado,
+      editado: editado
+    };
+  }
+
+  async function cargarEquipos() {
+    equipos = (await datos.listarEquipos()).map(adaptar);
+  }
+
+  function conteos() {
+    const c = { total: equipos.length, operativo: 0, en_mantenimiento: 0, fuera_de_servicio: 0 };
+    equipos.forEach(function (e) { if (c[e.estado] != null) c[e.estado] += 1; });
+    return c;
+  }
+
+  function buscarEquipo(id) {
+    return equipos.find(function (e) { return e.id === id; });
+  }
+
+  // Ubicaciones reales: alimentan el filtro y las sugerencias del campo Ubicación.
+  function llenarUbicaciones() {
+    const lista = Array.from(new Set(equipos.map(function (e) { return e.ubicacion; }))).sort();
+    const valor = el.ubicacion.value;
+    el.ubicacion.innerHTML = '<option value="">Todas las ubicaciones</option>' +
+      lista.map(function (u) { return '<option>' + esc(u) + '</option>'; }).join('');
+    el.ubicacion.value = lista.indexOf(valor) === -1 ? '' : valor;
+    el.listaUbicaciones.innerHTML = lista.filter(function (u) { return u !== 'Sin ubicación'; })
+      .map(function (u) { return '<option value="' + esc(u) + '"></option>'; }).join('');
+  }
+
+  async function recargar() {
+    await cargarEquipos();
+    llenarUbicaciones();
+    actualizarIndicadores();
+  }
+
+  /* ------------------------------- Indicadores ------------------------------- */
+
   function actualizarIndicadores() {
-    const dosDigitos = function (n) { return String(n).padStart(2, '0'); };
-    document.querySelector('[data-kpi="total"]').textContent = dosDigitos(conteos.total);
+    const c = conteos();
+    document.querySelector('[data-kpi="total"]').textContent = ui.dos(c.total);
     Object.keys(ESTADOS).forEach(function (estado) {
-      document.querySelector('[data-kpi="' + estado + '"]').textContent = dosDigitos(conteos[estado]);
-      document.querySelector('[data-kpi-desc="' + estado + '"]').textContent = porcentaje(conteos[estado], conteos.total);
-      document.querySelector('[data-contador="' + estado + '"]').textContent = conteos[estado];
+      document.querySelector('[data-kpi="' + estado + '"]').textContent = ui.dos(c[estado]);
+      document.querySelector('[data-kpi-desc="' + estado + '"]').textContent = ui.porcentaje(c[estado], c.total, 1) + ' del total';
+      document.querySelector('[data-contador="' + estado + '"]').textContent = c[estado];
     });
-    document.querySelector('[data-contador="todos"]').textContent = conteos.total;
+    document.querySelector('[data-contador="todos"]').textContent = c.total;
   }
 
   /* -------------------------------- Tabla -------------------------------- */
 
   function equiposFiltrados() {
-    const consulta = normalizarTexto(elementos.busqueda.value);
-    const ubicacion = elementos.ubicacion.value;
-    return equipos.filter(function (equipo) {
-      if (filtroEstado !== 'todos' && equipo.estado !== filtroEstado) {
-        return false;
-      }
-      if (ubicacion && equipo.ubicacion !== ubicacion) {
-        return false;
-      }
-      if (!consulta) {
-        return true;
-      }
-      const texto = [equipo.id, equipo.codigo, equipo.nombre, equipo.ubicacion, equipo.marca, equipo.modelo].join(' ');
-      return normalizarTexto(texto).includes(consulta);
+    const consulta = normalizar(el.busqueda.value);
+    const ubicacion = el.ubicacion.value;
+    return equipos.filter(function (e) {
+      if (filtroEstado !== 'todos' && e.estado !== filtroEstado) return false;
+      if (ubicacion && e.ubicacion !== ubicacion) return false;
+      if (!consulta) return true;
+      return normalizar([e.id, e.nombre, e.ubicacion, e.marca, e.modelo].join(' ')).includes(consulta);
     });
   }
 
-  function filaHtml(equipo) {
-    const idCompleto = equipo.id + (equipo.codigo ? ' · ' + equipo.codigo : '');
-    return '<tr class="fila-equipo' + (equipo.id === seleccionado ? ' seleccionada' : '') + '" data-id="' + escaparHtml(equipo.id) + '" tabindex="0">' +
-      '<td><div class="equipo-nombre">' + escaparHtml(equipo.nombre) + '</div><div class="equipo-id">' + escaparHtml(idCompleto) + '</div></td>' +
-      '<td>' + escaparHtml(equipo.ubicacion) + '</td>' +
-      '<td><div class="marca">' + escaparHtml(equipo.marca || '—') + '</div><div class="modelo">' + escaparHtml(equipo.modelo || '—') + '</div></td>' +
-      '<td><span class="pill pill-crit-' + equipo.criticidad.toLowerCase() + '">' + equipo.criticidad + '</span></td>' +
-      '<td><span class="pill pill-estado-' + equipo.estado + '">' + ESTADOS[equipo.estado] + '</span></td>' +
-      '<td><button type="button" class="btn-qr" data-accion="qr" aria-label="Ver código QR de ' + escaparHtml(equipo.id) + '" title="Ver código QR">' + ICONO_QR + '</button></td>' +
+  function filaHtml(e) {
+    return '<tr class="fila-equipo' + (e.id === seleccionado ? ' seleccionada' : '') + '" data-id="' + esc(e.id) + '" tabindex="0">' +
+      '<td><div class="equipo-nombre">' + esc(e.nombre) + '</div><div class="equipo-id">' + esc(e.id) + '</div></td>' +
+      '<td>' + esc(e.ubicacion) + '</td>' +
+      '<td><div class="marca">' + esc(e.marca || '—') + '</div><div class="modelo">' + esc(e.modelo || '—') + '</div></td>' +
+      '<td><span class="pill pill-crit-' + esc(e.criticidad) + '">' + esc(CRITICIDAD[e.criticidad] || e.criticidad) + '</span></td>' +
+      '<td><span class="pill pill-estado-' + esc(e.estado) + '">' + esc(ESTADOS[e.estado] || e.estado) + '</span></td>' +
+      '<td><button type="button" class="btn-qr" data-accion="qr" aria-label="Ver código QR de ' + esc(e.id) + '" title="Ver código QR">' + ICONO_QR + '</button></td>' +
       '<td><button type="button" class="btn-link" data-accion="editar">Editar</button></td>' +
       '</tr>';
   }
@@ -321,41 +176,30 @@
     paginaActual = Math.min(paginaActual, totalPaginas);
     const visibles = filtrados.slice((paginaActual - 1) * TAMANO_PAGINA, paginaActual * TAMANO_PAGINA);
 
-    elementos.cuerpo.innerHTML = visibles.length
+    el.cuerpo.innerHTML = visibles.length
       ? visibles.map(filaHtml).join('')
-      : '<tr><td class="estado-vacio" colspan="7">No se encontraron equipos con los filtros aplicados.</td></tr>';
-
-    const totalEstado = filtroEstado === 'todos' ? conteos.total : conteos[filtroEstado];
-    elementos.resumen.textContent = 'Mostrando ' + visibles.length + ' de ' + Math.max(totalEstado, filtrados.length) + ' equipos';
-    
-    document.addEventListener('DOMContentLoaded', async function () {
-      await window.mantto.datos.exigirSesion();
-      const equipos = await window.mantto.datos.listarEquipos();
-      // Pasa `equipos` a la tabla en lugar del arreglo fijo.
+      : '<tr><td class="estado-vacio" colspan="7">' +
+        (equipos.length ? 'No se encontraron equipos con los filtros aplicados.' : 'Aún no hay equipos registrados.') + '</td></tr>';
+    el.resumen.textContent = 'Mostrando ' + visibles.length + ' de ' + filtrados.length + ' equipos';
+    ui.paginacion(el.paginacion, paginaActual, totalPaginas, function (pagina) {
+      paginaActual = pagina;
+      dibujarTabla();
     });
   }
 
-  function buscarEquipo(id) {
-    return equipos.find(function (equipo) { return equipo.id === id; });
-  }
-
   function conectarTabla() {
-    elementos.cuerpo.addEventListener('click', function (evento) {
+    el.cuerpo.addEventListener('click', function (evento) {
       const fila = evento.target.closest('.fila-equipo');
-      if (!fila) {
-        return;
-      }
+      if (!fila) return;
       if (evento.target.closest('[data-accion="qr"]')) {
-        irA('codigos qr', { buscar: fila.dataset.id });
+        window.location.href = '../CodigoQR/CodigoQR.html?buscar=' + encodeURIComponent(fila.dataset.id);
         return;
       }
       abrirPanel('editar', buscarEquipo(fila.dataset.id));
     });
-    elementos.cuerpo.addEventListener('keydown', function (evento) {
+    el.cuerpo.addEventListener('keydown', function (evento) {
       const fila = evento.target.closest('.fila-equipo');
-      if (fila && evento.target === fila && evento.key === 'Enter') {
-        abrirPanel('editar', buscarEquipo(fila.dataset.id));
-      }
+      if (fila && evento.target === fila && evento.key === 'Enter') abrirPanel('editar', buscarEquipo(fila.dataset.id));
     });
 
     document.querySelectorAll('.status-tabs .tab').forEach(function (pestana) {
@@ -371,163 +215,132 @@
       });
     });
 
-    elementos.busqueda.addEventListener('input', function () {
-      paginaActual = 1;
-      dibujarTabla();
-    });
-    elementos.ubicacion.addEventListener('change', function () {
-      paginaActual = 1;
-      dibujarTabla();
-    });
+    el.busqueda.addEventListener('input', function () { paginaActual = 1; dibujarTabla(); });
+    el.ubicacion.addEventListener('change', function () { paginaActual = 1; dibujarTabla(); });
   }
 
   /* --------------------------- Panel de edición --------------------------- */
 
-  function asegurarUbicacion(ubicacion) {
-    const existe = Array.from(elementos.campoUbicacion.options).some(function (opcion) { return opcion.value === ubicacion; });
-    if (!existe) {
-      elementos.campoUbicacion.add(new Option(ubicacion, ubicacion));
-      elementos.ubicacion.add(new Option(ubicacion, ubicacion));
-    }
-  }
-
   function mostrarError(mensaje) {
-    elementos.error.textContent = mensaje;
-    elementos.error.hidden = !mensaje;
-    elementos.campoId.removeAttribute('aria-invalid');
-    elementos.nombre.removeAttribute('aria-invalid');
+    el.error.textContent = mensaje;
+    el.error.hidden = !mensaje;
+    el.campoId.removeAttribute('aria-invalid');
+    el.nombre.removeAttribute('aria-invalid');
   }
 
   function siguienteIdentificador() {
-    let numero = conteos.total + 1;
-    while (buscarEquipo('EQ-' + String(numero).padStart(3, '0'))) {
-      numero += 1;
-    }
-    return 'EQ-' + String(numero).padStart(3, '0');
+    let max = 0;
+    equipos.forEach(function (e) {
+      const m = /^EQ-(\d+)$/.exec(e.id);
+      if (m) max = Math.max(max, parseInt(m[1], 10));
+    });
+    return 'EQ-' + String(max + 1).padStart(3, '0');
   }
 
-  function llenarFormulario(equipo) {
-    elementos.nombre.value = equipo.nombre;
-    asegurarUbicacion(equipo.ubicacion);
-    elementos.campoUbicacion.value = equipo.ubicacion;
-    elementos.criticidad.value = equipo.criticidad;
-    elementos.marca.value = equipo.marca || '';
-    elementos.modelo.value = equipo.modelo || '';
-    elementos.estado.value = equipo.estado;
+  function llenarFormulario(e) {
+    el.nombre.value = e.nombre;
+    el.campoUbicacion.value = e.ubicacion === 'Sin ubicación' ? '' : e.ubicacion;
+    el.criticidad.value = CRITICIDAD[e.criticidad] || 'Media';
+    el.marca.value = e.marca || '';
+    el.modelo.value = e.modelo || '';
+    el.estado.value = e.estado;
   }
 
   function abrirPanel(modo, equipo, sinEnfocar) {
     modoPanel = modo;
     mostrarError('');
-    elementos.panel.hidden = false;
-    elementos.layout.classList.remove('sin-panel');
+    el.panel.hidden = false;
+    el.layout.classList.remove('sin-panel');
 
     if (modo === 'editar') {
       seleccionado = equipo.id;
-      elementos.titulo.textContent = 'Editar equipo';
-      elementos.subtitulo.textContent = 'Actualiza la ficha del activo seleccionado.';
-      elementos.chipId.textContent = equipo.id;
-      elementos.chipId.parentElement.hidden = false;
-      elementos.ultimaEdicion.textContent = equipo.editado ? 'Última edición: hoy, ' + equipo.editado : 'Sin ediciones recientes';
-      elementos.grupoId.hidden = true;
-      elementos.guardar.textContent = 'Guardar';
+      el.titulo.textContent = 'Editar equipo';
+      el.subtitulo.textContent = 'Actualiza la ficha del activo seleccionado.';
+      el.chipId.textContent = equipo.id;
+      el.chipId.parentElement.hidden = false;
+      el.ultimaEdicion.textContent = equipo.editado ? 'Última edición: ' + ui.fechaHora(equipo.editado) : 'Sin ediciones recientes';
+      el.grupoId.hidden = true;
+      el.guardar.textContent = 'Guardar';
       llenarFormulario(equipo);
     } else {
       seleccionado = null;
-      elementos.titulo.textContent = 'Registrar equipo';
-      elementos.subtitulo.textContent = 'Completa la ficha del activo. Al guardar se genera su código QR.';
-      elementos.chipId.parentElement.hidden = true;
-      elementos.grupoId.hidden = false;
-      elementos.campoId.value = siguienteIdentificador();
-      elementos.guardar.textContent = 'Registrar equipo';
-      llenarFormulario({ nombre: '', ubicacion: elementos.campoUbicacion.options[0].value, criticidad: 'Media', marca: '', modelo: '', estado: 'operativo' });
+      el.titulo.textContent = 'Registrar equipo';
+      el.subtitulo.textContent = 'Completa la ficha del activo. Al guardar se genera su código QR.';
+      el.chipId.parentElement.hidden = true;
+      el.grupoId.hidden = false;
+      el.campoId.value = siguienteIdentificador();
+      el.guardar.textContent = 'Registrar equipo';
+      llenarFormulario({ nombre: '', ubicacion: '', criticidad: 'media', marca: '', modelo: '', estado: 'operativo' });
     }
     dibujarTabla();
-    if (!sinEnfocar) {
-      (modo === 'nuevo' ? elementos.campoId : elementos.nombre).focus();
-    }
+    if (!sinEnfocar) (modo === 'nuevo' ? el.campoId : el.nombre).focus();
   }
 
   function cerrarPanel() {
     seleccionado = null;
-    elementos.panel.hidden = true;
-    elementos.layout.classList.add('sin-panel');
+    el.panel.hidden = true;
+    el.layout.classList.add('sin-panel');
     mostrarError('');
     dibujarTabla();
   }
 
-  function guardarPanel(evento) {
+  async function guardarPanel(evento) {
     evento.preventDefault();
-    const nombre = elementos.nombre.value.trim();
+    const nombre = el.nombre.value.trim();
     if (!nombre) {
       mostrarError('Ingresa el nombre del equipo.');
-      elementos.nombre.setAttribute('aria-invalid', 'true');
-      elementos.nombre.focus();
+      el.nombre.setAttribute('aria-invalid', 'true');
+      el.nombre.focus();
       return;
     }
 
-    if (modoPanel === 'nuevo') {
-      const id = elementos.campoId.value.trim().toUpperCase();
-      if (!/^[A-Z0-9][A-Z0-9._-]*$/.test(id)) {
-        mostrarError('El identificador solo puede tener letras, números, punto, guion y guion bajo.');
-        elementos.campoId.setAttribute('aria-invalid', 'true');
-        elementos.campoId.focus();
+    const cambios = {
+      nombre: nombre,
+      ubicacion: el.campoUbicacion.value.trim() || null,
+      marca: el.marca.value.trim() || null,
+      modelo: el.modelo.value.trim() || null,
+      criticidad: el.criticidad.value.toLowerCase(),
+      estado: el.estado.value
+    };
+
+    el.guardar.disabled = true;
+    try {
+      if (modoPanel === 'nuevo') {
+        const id = el.campoId.value.trim().toUpperCase();
+        if (!/^[A-Z0-9][A-Z0-9._-]*$/.test(id)) {
+          mostrarError('El identificador solo puede tener letras, números, punto, guion y guion bajo.');
+          el.campoId.setAttribute('aria-invalid', 'true');
+          el.campoId.focus();
+          return;
+        }
+        await datos.crearEquipo(Object.assign({ identificador: id }, cambios));
+        await recargar();
+        filtroEstado = 'todos';
+        document.querySelectorAll('.status-tabs .tab').forEach(function (pestana) {
+          const activa = pestana.dataset.estado === 'todos';
+          pestana.classList.toggle('active', activa);
+          pestana.setAttribute('aria-pressed', activa ? 'true' : 'false');
+        });
+        el.busqueda.value = '';
+        el.ubicacion.value = '';
+        paginaActual = 1;
+        abrirPanel('editar', buscarEquipo(id));
+        ui.aviso('Equipo ' + id + ' registrado. Su código QR ya está disponible en Códigos QR.');
         return;
       }
-      if (buscarEquipo(id)) {
-        mostrarError('El identificador ' + id + ' ya está registrado. Usa uno distinto.');
-        elementos.campoId.setAttribute('aria-invalid', 'true');
-        elementos.campoId.focus();
-        return;
-      }
-      const nuevo = {
-        id: id,
-        codigo: '',
-        nombre: nombre,
-        ubicacion: elementos.campoUbicacion.value,
-        marca: elementos.marca.value.trim(),
-        modelo: elementos.modelo.value.trim(),
-        criticidad: elementos.criticidad.value,
-        estado: elementos.estado.value,
-        editado: horaActual()
-      };
-      equipos.unshift(nuevo);
-      conteos.total += 1;
-      conteos[nuevo.estado] += 1;
-      filtroEstado = 'todos';
-      document.querySelectorAll('.status-tabs .tab').forEach(function (pestana) {
-        const activa = pestana.dataset.estado === 'todos';
-        pestana.classList.toggle('active', activa);
-        pestana.setAttribute('aria-pressed', activa ? 'true' : 'false');
-      });
-      elementos.busqueda.value = '';
-      elementos.ubicacion.value = '';
-      paginaActual = 1;
-      actualizarIndicadores();
-      abrirPanel('editar', nuevo);
-      mostrarAviso('Equipo ' + id + ' registrado. Su código QR ya está disponible en Códigos QR.');
-      return;
-    }
 
-    const equipo = buscarEquipo(seleccionado);
-    if (conteos[equipo.estado] > 0) {
-      conteos[equipo.estado] -= 1;
+      const equipo = buscarEquipo(seleccionado);
+      await datos.actualizarEquipo(equipo.uuid, cambios);
+      await recargar();
+      abrirPanel('editar', buscarEquipo(equipo.id));
+      ui.aviso('Cambios guardados en ' + equipo.id + '. El identificador y el código QR no cambian.');
+    } catch (error) {
+      mostrarError(error && error.code === '23505'
+        ? 'Ese identificador ya está registrado. Usa uno distinto.'
+        : 'No se pudo guardar: ' + ui.mensajeError(error));
+    } finally {
+      el.guardar.disabled = false;
     }
-    equipo.nombre = nombre;
-    equipo.ubicacion = elementos.campoUbicacion.value;
-    equipo.criticidad = elementos.criticidad.value;
-    equipo.marca = elementos.marca.value.trim();
-    equipo.modelo = elementos.modelo.value.trim();
-    equipo.estado = elementos.estado.value;
-    equipo.editado = horaActual();
-    conteos[equipo.estado] += 1;
-    actualizarIndicadores();
-    abrirPanel('editar', equipo);
-    mostrarAviso('Cambios guardados en ' + equipo.id + '. El identificador y el código QR no cambian.');
-  }
-
-  function horaActual() {
-    return new Date().toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit', hour12: false });
   }
 
   function conectarPanel() {
@@ -540,11 +353,9 @@
         cerrarPanel();
       }
     });
-    elementos.formulario.addEventListener('submit', guardarPanel);
-    elementos.panel.addEventListener('keydown', function (evento) {
-      if (evento.key === 'Escape') {
-        cerrarPanel();
-      }
+    el.formulario.addEventListener('submit', guardarPanel);
+    el.panel.addEventListener('keydown', function (evento) {
+      if (evento.key === 'Escape') cerrarPanel();
     });
   }
 
@@ -576,9 +387,7 @@
         fila.push(celda);
         celda = '';
       } else if (c === '\n' || c === '\r') {
-        if (c === '\r' && limpio[i + 1] === '\n') {
-          i += 1;
-        }
+        if (c === '\r' && limpio[i + 1] === '\n') i += 1;
         fila.push(celda);
         filas.push(fila);
         fila = [];
@@ -600,33 +409,31 @@
   };
 
   function estadoDesdeTexto(texto) {
-    const valor = normalizarTexto(texto);
-    if (!valor || valor === 'operativo') { return 'operativo'; }
-    if (valor === 'en mantenimiento' || valor === 'mantenimiento') { return 'en_mantenimiento'; }
-    if (valor === 'fuera de servicio') { return 'fuera_de_servicio'; }
+    const valor = normalizar(texto);
+    if (!valor || valor === 'operativo') return 'operativo';
+    if (valor === 'en mantenimiento' || valor === 'mantenimiento') return 'en_mantenimiento';
+    if (valor === 'fuera de servicio') return 'fuera_de_servicio';
     return null;
   }
 
   function criticidadDesdeTexto(texto) {
-    const valor = normalizarTexto(texto);
-    if (!valor) { return 'Media'; }
-    return { alta: 'Alta', media: 'Media', baja: 'Baja' }[valor] || null;
+    const valor = normalizar(texto);
+    if (!valor) return 'media';
+    return { alta: 'alta', media: 'media', baja: 'baja' }[valor] || null;
   }
 
-  // Valida la planilla: separa las filas válidas de las que tienen observaciones.
+  // Separa las filas válidas de las que tienen observaciones. Las válidas quedan listas para insertar.
   function analizarPlanilla(filas) {
-    const columnas = filas[0].map(function (titulo) { return COLUMNAS[normalizarTexto(titulo)] || null; });
-    if (columnas.indexOf('id') === -1 || columnas.indexOf('nombre') === -1) {
-      return null;
-    }
+    const columnas = filas[0].map(function (titulo) { return COLUMNAS[normalizar(titulo)] || null; });
+    if (columnas.indexOf('id') === -1 || columnas.indexOf('nombre') === -1) return null;
+
     const validas = [];
     const observaciones = [];
     const idsEnArchivo = new Set();
     filas.slice(1).forEach(function (celdas, indice) {
-      const numero = indice + 2;
       const dato = {};
       columnas.forEach(function (columna, posicion) {
-        if (columna) { dato[columna] = (celdas[posicion] || '').trim(); }
+        if (columna) dato[columna] = (celdas[posicion] || '').trim();
       });
       const id = (dato.id || '').toUpperCase();
       const problemas = [];
@@ -635,67 +442,68 @@
       } else if (buscarEquipo(id) || idsEnArchivo.has(id)) {
         problemas.push('el identificador ' + id + ' está duplicado');
       }
-      if (!dato.nombre) { problemas.push('falta el nombre'); }
+      if (!dato.nombre) problemas.push('falta el nombre');
       const estado = estadoDesdeTexto(dato.estado || '');
       const criticidad = criticidadDesdeTexto(dato.criticidad || '');
-      if (!estado) { problemas.push('el estado «' + dato.estado + '» no es válido'); }
-      if (!criticidad) { problemas.push('la criticidad «' + dato.criticidad + '» no es válida'); }
+      if (!estado) problemas.push('el estado «' + dato.estado + '» no es válido');
+      if (!criticidad) problemas.push('la criticidad «' + dato.criticidad + '» no es válida');
       if (problemas.length) {
-        observaciones.push('Fila ' + numero + ': ' + problemas.join(', ') + '.');
+        observaciones.push('Fila ' + (indice + 2) + ': ' + problemas.join(', ') + '.');
         return;
       }
       idsEnArchivo.add(id);
       validas.push({
-        id: id, codigo: '', nombre: dato.nombre, ubicacion: dato.ubicacion || 'Sin ubicación',
-        marca: dato.marca || '', modelo: dato.modelo || '', criticidad: criticidad, estado: estado, editado: null
+        identificador: id, nombre: dato.nombre, ubicacion: dato.ubicacion || null,
+        marca: dato.marca || null, modelo: dato.modelo || null, criticidad: criticidad, estado: estado
       });
     });
     return { validas: validas, observaciones: observaciones, total: filas.length - 1 };
   }
 
   function mostrarResumenImportacion(resultado) {
-    const resumen = document.getElementById('resumen-importacion');
     const lista = document.getElementById('observaciones-importacion');
     const confirmar = document.getElementById('confirmar-importacion');
-    resumen.textContent = 'Se leyeron ' + resultado.total + ' filas: ' + resultado.validas.length + ' válidas y ' +
+    document.getElementById('resumen-importacion').textContent =
+      'Se leyeron ' + resultado.total + ' filas: ' + resultado.validas.length + ' válidas y ' +
       resultado.observaciones.length + ' con observaciones.';
-    lista.innerHTML = resultado.observaciones.slice(0, 6).map(function (texto) {
-      return '<li>' + escaparHtml(texto) + '</li>';
-    }).join('') + (resultado.observaciones.length > 6
-      ? '<li>y ' + (resultado.observaciones.length - 6) + ' observaciones más.</li>' : '');
+    lista.innerHTML = resultado.observaciones.slice(0, 6).map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') +
+      (resultado.observaciones.length > 6 ? '<li>y ' + (resultado.observaciones.length - 6) + ' observaciones más.</li>' : '');
     confirmar.hidden = resultado.validas.length === 0;
     confirmar.textContent = 'Importar ' + resultado.validas.length + (resultado.validas.length === 1 ? ' fila válida' : ' filas válidas');
     importacionPendiente = resultado.validas;
-    elementos.dialogo.showModal();
+    el.dialogo.showModal();
   }
 
-  function confirmarImportacion() {
-    importacionPendiente.forEach(function (equipo) {
-      asegurarUbicacion(equipo.ubicacion);
-      equipos.push(equipo);
-      conteos.total += 1;
-      conteos[equipo.estado] += 1;
-    });
-    const cantidad = importacionPendiente.length;
-    importacionPendiente = [];
-    elementos.dialogo.close();
-    actualizarIndicadores();
-    dibujarTabla();
-    mostrarAviso(cantidad + (cantidad === 1 ? ' equipo importado' : ' equipos importados') + ' con su identificador y su código QR.');
+  async function confirmarImportacion() {
+    const filas = importacionPendiente;
+    const boton = document.getElementById('confirmar-importacion');
+    boton.disabled = true;
+    try {
+      await datos.crearEquiposLote(filas);
+      importacionPendiente = [];
+      el.dialogo.close();
+      await recargar();
+      dibujarTabla();
+      ui.aviso(filas.length + (filas.length === 1 ? ' equipo importado' : ' equipos importados') + ' con su identificador y su código QR.');
+    } catch (error) {
+      ui.aviso(error && error.code === '23505'
+        ? 'No se importó: algún identificador ya existe (por ejemplo, el de un equipo retirado).'
+        : 'No se pudo importar: ' + ui.mensajeError(error));
+    } finally {
+      boton.disabled = false;
+    }
   }
 
   function conectarImportacion() {
     document.getElementById('btn-importar').addEventListener('click', function () {
-      elementos.archivo.value = '';
-      elementos.archivo.click();
+      el.archivo.value = '';
+      el.archivo.click();
     });
-    elementos.archivo.addEventListener('change', function () {
-      const archivo = elementos.archivo.files[0];
-      if (!archivo) {
-        return;
-      }
+    el.archivo.addEventListener('change', function () {
+      const archivo = el.archivo.files[0];
+      if (!archivo) return;
       if (!/\.csv$/i.test(archivo.name)) {
-        mostrarAviso('Guarda la planilla como CSV (Archivo › Guardar como › CSV) para importarla.');
+        ui.aviso('Guarda la planilla como CSV (Archivo › Guardar como › CSV) para importarla.');
         return;
       }
       const lector = new FileReader();
@@ -703,7 +511,7 @@
         const filas = leerCsv(String(lector.result));
         const resultado = filas.length > 1 ? analizarPlanilla(filas) : null;
         if (!resultado) {
-          mostrarAviso('La planilla necesita una fila de títulos con las columnas identificador y nombre, y al menos un equipo.');
+          ui.aviso('La planilla necesita una fila de títulos con las columnas identificador y nombre, y al menos un equipo.');
           return;
         }
         mostrarResumenImportacion(resultado);
@@ -712,42 +520,33 @@
     });
     document.getElementById('cancelar-importacion').addEventListener('click', function () {
       importacionPendiente = [];
-      elementos.dialogo.close();
+      el.dialogo.close();
     });
     document.getElementById('confirmar-importacion').addEventListener('click', confirmarImportacion);
   }
 
-  /* ----------------------------- Búsqueda recibida ----------------------------- */
+  /* --------------------------------- Inicio --------------------------------- */
 
-  function buscarDesdeTexto(texto) {
-    elementos.busqueda.value = texto;
-    paginaActual = 1;
-    dibujarTabla();
-    elementos.busqueda.scrollIntoView({ block: 'center', behavior: 'smooth' });
-  }
+  ui.iniciar(async function () {
+    conectarMenuLateral();
+    ui.mostrarHoraActual();
+    ui.conectarBusquedaGlobal(function (texto) {
+      el.busqueda.value = texto;
+      paginaActual = 1;
+      dibujarTabla();
+      el.busqueda.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    });
 
-  function iniciarEquipos() {
-    actualizarIndicadores();
+    await recargar();
     conectarTabla();
     conectarPanel();
     conectarImportacion();
 
-    // Búsqueda recibida desde otra página (?buscar=...).
-    const recibida = new URLSearchParams(window.location.search).get('buscar');
-    if (recibida) {
-      elementos.busqueda.value = recibida;
-    }
+    const recibida = ui.parametro('buscar');
+    if (recibida) el.busqueda.value = recibida;
     dibujarTabla();
 
-    // Al abrir la página queda seleccionado el primer equipo, como en el diseño.
-    const inicial = equiposFiltrados()[0] || equipos[0];
-    abrirPanel('editar', inicial, true);
-  }
-
-  document.addEventListener('DOMContentLoaded', function () {
-    conectarMenuLateral();
-    conectarBusquedaGlobal(function (texto) { buscarDesdeTexto(texto); });
-    mostrarHoraActual();
-    iniciarEquipos();
-  });
+    const inicial = equiposFiltrados()[0];
+    if (inicial) abrirPanel('editar', inicial, true);
+  }, ['supervisor', 'admin'], 'equipos');
 })();

@@ -1,178 +1,324 @@
 /**
  * OrdenTrabajo.js
- * Conecta la página «Historial de órdenes de trabajo» con el resto del sitio web.
+ * Página «Historial de órdenes de trabajo» conectada a Supabase.
  *
- * - Menú lateral: navega entre las secciones y marca la sección activa.
- * - Búsqueda de la tabla: filtra las órdenes al escribir y también cuando la
- *   página se abre con el parámetro ?buscar=... (por ejemplo, desde el Dashboard
- *   o desde «Ver historial» en Reportes analíticos).
+ * - Indicadores: vienen de la función reporte_analitico para el período elegido.
+ * - Tabla: órdenes reales del período, con filtros por estado, técnico y texto
+ *   (también con ?buscar=... y ?periodo=...).
+ * - Nueva orden: crea la orden (a partir de un aviso o directa) y asigna técnicos; la base de datos
+ *   valida que cada técnico tenga la especialidad requerida.
  */
 (function () {
   'use strict';
 
-  // Sección que representa esta página en el menú lateral.
-  const PAGINA_ACTUAL = 'ordenes de trabajo';
+  const ui = window.mantto.ui;
+  const datos = window.mantto.datos;
+  const esc = ui.esc;
+  const normalizar = ui.normalizar;
 
-  // Rutas relativas entre las carpetas de src/pages/WebSite/.
-  const RUTAS = {
-    'dashboard': '../Dashboard/Dashboard.html',
-    'equipos': '../Equipos/Equipos.html',
-    'ordenes de trabajo': '../OrdenTrabajo/OrdenTrabajo.html',
-    'inventario': '../Inventario/Inventario.html',
-    'codigos qr': '../CodigoQR/CodigoQR.html',
-    'reportes': '../ReportesAnaliticos/ReportesAnaliticos.html',
-    'configuracion': '../ConfUsers/ConfUsers.html',
-    'centro de ayuda': '../CentroAyuda/CentroAyuda.html'
+  const TAMANO_PAGINA = 10;
+  const ESTADOS = {
+    pendiente: { texto: 'Pendiente', clase: 'pending', resolucion: 'Sin asignar' },
+    asignada: { texto: 'Asignada', clase: 'pending', resolucion: 'Sin iniciar' },
+    en_progreso: { texto: 'En curso', clase: 'in-progress', resolucion: 'En ejecución' },
+    en_espera: { texto: 'En espera', clase: 'pending', resolucion: 'En espera' },
+    completada: { texto: 'Completada', clase: 'completed' },
+    cancelada: { texto: 'Cancelada', clase: 'completed', resolucion: '—' }
   };
 
-  /* ------------------------------ Utilidades ------------------------------ */
+  const PERIODOS = ui.periodos();
+  let ordenes = [];
+  let visibles = [];
+  let paginaActual = 1;
+  let perfil = null;
+  let catalogos = null; // equipos, técnicos, especialidades y avisos del diálogo
 
-  // Minúsculas, sin tildes y con espacios simples.
-  function normalizarTexto(texto) {
-    return texto
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .toLowerCase()
-      .replace(/\s+/g, ' ')
-      .trim();
+  const el = {
+    periodo: document.getElementById('f-periodo'),
+    estado: document.getElementById('f-estado'),
+    tecnico: document.getElementById('f-tecnico'),
+    busqueda: document.getElementById('buscar-orden'),
+    cuerpo: document.getElementById('cuerpo-ordenes'),
+    conteo: document.getElementById('conteo-resultados'),
+    resumen: document.getElementById('resumen-ordenes'),
+    paginacion: document.getElementById('paginacion-ordenes'),
+    dialogo: document.getElementById('dlg-orden')
+  };
+
+  function texto(id, valor) { document.getElementById(id).textContent = valor; }
+
+  function periodoActual() {
+    return PERIODOS.find(function (p) { return p.id === el.periodo.value; }) || PERIODOS[0];
   }
 
-  // Deja solo las letras del texto de un enlace del menú (quita íconos y contadores).
-  function etiquetaMenu(texto) {
-    return texto.replace(/[^\p{L}\s]/gu, '').replace(/\s+/g, ' ').trim();
-  }
-
-  // Navega a una sección; devuelve false si todavía no existe una página para ella.
-  function irA(seccion, parametros) {
-    const ruta = RUTAS[seccion];
-    if (!ruta) {
-      return false;
+  function estadoVisible(o) {
+    if (o.tipo === 'preventiva' && (o.estado === 'pendiente' || o.estado === 'asignada')) {
+      return { texto: 'Programada', clase: 'programmed', resolucion: 'Sin iniciar' };
     }
-    const consulta = parametros ? '?' + new URLSearchParams(parametros).toString() : '';
-    window.location.href = ruta + consulta;
-    return true;
+    return ESTADOS[o.estado] || { texto: o.estado, clase: 'pending', resolucion: '—' };
   }
 
-  let temporizadorAviso = null;
-
-  // Mensaje breve en pantalla, sin depender de la hoja de estilos.
-  function mostrarAviso(mensaje) {
-    let aviso = document.getElementById('aviso-navegacion');
-    if (!aviso) {
-      aviso = document.createElement('div');
-      aviso.id = 'aviso-navegacion';
-      aviso.setAttribute('role', 'status');
-      Object.assign(aviso.style, {
-        position: 'fixed',
-        bottom: '24px',
-        left: '50%',
-        transform: 'translateX(-50%)',
-        background: '#142C32',
-        color: '#D5F66A',
-        padding: '12px 20px',
-        borderRadius: '8px',
-        fontSize: '13px',
-        fontWeight: '600',
-        boxShadow: '0 4px 12px rgba(20, 44, 50, 0.25)',
-        zIndex: '1000',
-        opacity: '0',
-        transition: 'opacity 0.2s',
-        pointerEvents: 'none'
-      });
-      document.body.appendChild(aviso);
-    }
-    aviso.textContent = mensaje;
-    aviso.style.opacity = '1';
-    clearTimeout(temporizadorAviso);
-    temporizadorAviso = setTimeout(function () {
-      aviso.style.opacity = '0';
-    }, 2500);
+  function tecnicosDe(o) {
+    return (o.orden_tecnicos || []).map(function (t) { return t.usuarios && t.usuarios.nombre; }).filter(Boolean);
   }
 
-  /* ---------------------------- Menú lateral ----------------------------- */
+  /* ------------------------------ Indicadores ------------------------------ */
 
-  function conectarMenuLateral() {
-    document.querySelectorAll('.nav-item').forEach(function (enlace) {
-      const etiqueta = etiquetaMenu(enlace.textContent);
-      const seccion = normalizarTexto(etiqueta);
-      const esActual = seccion === PAGINA_ACTUAL;
+  function pintarIndicadores(r) {
+    const o = r.ordenes;
+    const d = r.disponibilidad;
+    const m = r.mttr;
 
-      enlace.classList.toggle('active', esActual);
-      if (esActual) {
-        enlace.setAttribute('aria-current', 'page');
-      } else {
-        enlace.removeAttribute('aria-current');
-      }
+    texto('k1-valor', ui.numero(o.total));
+    texto('k1-desc', d.operativos + ' de ' + d.total + ' equipos operativos');
+    texto('k1-sub', o.abiertas + ' abiertas · ' + o.completadas + ' finalizadas');
 
-      enlace.addEventListener('click', function (evento) {
-        evento.preventDefault();
-        if (esActual) {
-          return;
-        }
-        if (!irA(seccion)) {
-          mostrarAviso('La sección «' + etiqueta + '» aún no está disponible.');
-        }
-      });
+    texto('k2-valor', ui.numero(o.completadas));
+    texto('k2-desc', ui.porcentaje(o.completadas, o.total, 1) + ' del total del período');
+    texto('k2-sub', 'Incluye correctivas y preventivas');
+
+    texto('k3-valor', m.horas == null ? '—' : ui.numero(m.horas, 1) + ' h');
+    texto('k3-desc', 'Órdenes correctivas cerradas');
+    texto('k3-sub', ui.variacion(m.horas, m.horas_anterior));
+
+    texto('k4-valor', o.con_plazo ? ui.porcentaje(o.dentro_plazo, o.con_plazo, 0) : '—');
+    texto('k4-desc', o.dentro_plazo + ' de ' + o.con_plazo + ' órdenes completadas con plazo');
+    texto('k4-sub', 'Meta de cumplimiento: ' + ui.config.META_CUMPLIMIENTO + ' %');
+  }
+
+  /* --------------------------------- Tabla --------------------------------- */
+
+  function llenarTecnicos() {
+    const valor = el.tecnico.value;
+    const nombres = Array.from(new Set(ordenes.reduce(function (lista, o) { return lista.concat(tecnicosDe(o)); }, []))).sort();
+    el.tecnico.innerHTML = '<option value="">Todos los técnicos</option>' +
+      nombres.map(function (n) { return '<option>' + esc(n) + '</option>'; }).join('');
+    el.tecnico.value = nombres.indexOf(valor) === -1 ? '' : valor;
+  }
+
+  function filtrar() {
+    const consulta = normalizar(el.busqueda.value);
+    const estado = el.estado.value;
+    const tecnico = el.tecnico.value;
+    visibles = ordenes.filter(function (o) {
+      if (estado && o.estado !== estado) return false;
+      if (tecnico && tecnicosDe(o).indexOf(tecnico) === -1) return false;
+      if (!consulta) return true;
+      const e = o.equipos || {};
+      return normalizar([ui.codigoOT(o), o.titulo, o.tipo, e.nombre, e.identificador, e.ubicacion, tecnicosDe(o).join(' ')].join(' ')).includes(consulta);
     });
+    paginaActual = 1;
+    dibujarTabla();
   }
 
-  /* ---------------------- Búsqueda en la tabla de órdenes ---------------------- */
+  function filaHtml(o) {
+    const e = o.equipos || {};
+    const estado = estadoVisible(o);
+    const tecnicos = tecnicosDe(o);
+    const resolucion = o.estado === 'completada' && o.completada_en
+      ? ui.duracion((new Date(o.completada_en) - new Date(o.creada_en)) / 3600000)
+      : (estado.resolucion || '—');
+    return '<tr>' +
+      '<td><strong>' + esc(ui.codigoOT(o)) + '</strong><br><small>' + (o.tipo === 'preventiva' ? 'Preventiva' : 'Correctiva') + '</small></td>' +
+      '<td><strong>' + esc(e.nombre || '—') + '</strong><br><small>' + esc(e.ubicacion || '') + '</small></td>' +
+      '<td>' + (tecnicos.length ? esc(tecnicos.join(', ')) : 'Sin asignar') + '</td>' +
+      '<td>' + esc(ui.fechaHora(o.creada_en)) + '</td>' +
+      '<td>' + esc(resolucion) + '</td>' +
+      '<td><span class="status ' + estado.clase + '">' + esc(estado.texto) + '</span></td>' +
+      '</tr>';
+  }
 
-  function conectarBusqueda() {
-    const campo = document.querySelector('.table-search');
-    const tabla = document.querySelector('.data-table');
-    if (!campo || !tabla || !tabla.tBodies.length) {
+  function dibujarTabla() {
+    const totalPaginas = Math.max(1, Math.ceil(visibles.length / TAMANO_PAGINA));
+    paginaActual = Math.min(paginaActual, totalPaginas);
+    const pagina = visibles.slice((paginaActual - 1) * TAMANO_PAGINA, paginaActual * TAMANO_PAGINA);
+    el.cuerpo.innerHTML = pagina.length
+      ? pagina.map(filaHtml).join('')
+      : '<tr><td colspan="6" class="mt-vacio">No hay órdenes para los filtros aplicados.</td></tr>';
+    el.conteo.textContent = visibles.length + (visibles.length === 1 ? ' resultado' : ' resultados');
+    el.resumen.textContent = 'Mostrando ' + pagina.length + ' de ' + visibles.length + ' órdenes';
+    ui.paginacion(el.paginacion, paginaActual, totalPaginas, function (n) { paginaActual = n; dibujarTabla(); });
+  }
+
+  async function cargar() {
+    const p = periodoActual();
+    const lim = ui.limitesISO(p);
+    const resultados = await Promise.all([
+      datos.listarOrdenes({ desde: lim.desde, hasta: lim.hasta }),
+      datos.reporteAnalitico(p.desde, p.hasta)
+    ]);
+    ordenes = resultados[0];
+    pintarIndicadores(resultados[1]);
+    llenarTecnicos();
+    filtrar();
+  }
+
+  function exportar() {
+    const filas = [['Orden', 'Tipo', 'Equipo', 'Ubicación', 'Técnicos', 'Apertura', 'Estado']];
+    visibles.forEach(function (o) {
+      const e = o.equipos || {};
+      filas.push([ui.codigoOT(o), o.tipo, e.nombre || '', e.ubicacion || '', tecnicosDe(o).join(', '),
+        ui.fechaHora(o.creada_en), estadoVisible(o).texto]);
+    });
+    ui.descargarCsv('ordenes-de-trabajo.csv', filas);
+  }
+
+  /* ---------------------------- Nueva orden de trabajo ---------------------------- */
+
+  function campo(id) { return document.getElementById(id); }
+
+  function mostrarErrorOrden(mensaje) {
+    campo('o-error').textContent = mensaje;
+    campo('o-error').hidden = !mensaje;
+  }
+
+  async function cargarCatalogos() {
+    if (catalogos) return catalogos;
+    const r = await Promise.all([
+      datos.listarEquipos(), datos.listarTecnicos(), datos.listarEspecialidades(), datos.listarAvisosPendientes()
+    ]);
+    catalogos = { equipos: r[0], tecnicos: r[1], especialidades: r[2], avisos: r[3] };
+    return catalogos;
+  }
+
+  // Técnicos activos que tienen la especialidad elegida.
+  function dibujarTecnicos() {
+    const especialidad = campo('o-especialidad').value;
+    const aptos = catalogos.tecnicos.filter(function (t) {
+      return (t.usuario_especialidades || []).some(function (x) { return x.especialidades && x.especialidades.nombre === especialidad; });
+    });
+    campo('o-tecnicos').innerHTML = aptos.length
+      ? aptos.map(function (t) {
+        return '<label><input type="checkbox" value="' + esc(t.id) + '"> ' + esc(t.nombre) + '</label>';
+      }).join('')
+      : '<span class="mt-ayuda">Ningún técnico activo tiene esta especialidad.</span>';
+  }
+
+  function etiquetaFalla(tipo) {
+    return { vibracion: 'vibración', fuga: 'fuga', ruido: 'ruido', otra: 'otra falla' }[tipo] || tipo;
+  }
+
+  async function abrirDialogo() {
+    mostrarErrorOrden('');
+    try {
+      await cargarCatalogos();
+    } catch (error) {
+      ui.aviso('No se pudieron cargar los datos para crear la orden: ' + ui.mensajeError(error));
       return;
     }
+    campo('form-orden').reset();
+    campo('o-aviso').innerHTML = '<option value="">Sin aviso: orden directa</option>' +
+      catalogos.avisos.map(function (a) {
+        const e = a.equipos || {};
+        return '<option value="' + esc(a.id) + '">' + esc((e.identificador || '') + ' · ' + etiquetaFalla(a.tipo_falla) + ' · ' + ui.fechaHora(a.reportado_en)) + '</option>';
+      }).join('');
+    campo('o-equipo').innerHTML = catalogos.equipos.map(function (e) {
+      return '<option value="' + esc(e.id) + '">' + esc(e.identificador + ' · ' + e.nombre) + '</option>';
+    }).join('');
+    campo('o-especialidad').innerHTML = catalogos.especialidades.map(function (e) {
+      return '<option value="' + esc(e.nombre) + '">' + esc(e.etiqueta || e.nombre) + '</option>';
+    }).join('');
+    dibujarTecnicos();
+    if (!catalogos.equipos.length) {
+      mostrarErrorOrden('No hay equipos registrados: registra uno antes de crear una orden.');
+    }
+    el.dialogo.showModal();
+  }
 
-    const cuerpo = tabla.tBodies[0];
+  function alElegirAviso() {
+    const aviso = catalogos.avisos.find(function (a) { return a.id === campo('o-aviso').value; });
+    if (!aviso) return;
+    const e = aviso.equipos || {};
+    campo('o-equipo').value = aviso.equipo_id;
+    campo('o-titulo').value = 'Atender ' + etiquetaFalla(aviso.tipo_falla) + ' en ' + (e.nombre || 'el equipo');
+    campo('o-descripcion').value = aviso.descripcion || '';
+    campo('o-tipo').value = 'correctiva';
+  }
 
-    // Fila que se muestra cuando ninguna orden coincide con la búsqueda.
-    const filaVacia = document.createElement('tr');
-    const celdaVacia = document.createElement('td');
-    celdaVacia.colSpan = tabla.querySelectorAll('thead th').length || 1;
-    celdaVacia.style.textAlign = 'center';
-    celdaVacia.style.color = '#53666A';
-    filaVacia.hidden = true;
-    filaVacia.appendChild(celdaVacia);
-    cuerpo.appendChild(filaVacia);
+  async function guardarOrden(evento) {
+    evento.preventDefault();
+    mostrarErrorOrden('');
+    const equipoId = campo('o-equipo').value;
+    const titulo = campo('o-titulo').value.trim();
+    if (!equipoId) return mostrarErrorOrden('Elige el equipo de la orden.');
+    if (!titulo) return mostrarErrorOrden('Ingresa un título para la orden.');
 
-    function filtrar(texto) {
-      const consulta = normalizarTexto(texto);
-      let visibles = 0;
-
-      Array.from(cuerpo.rows).forEach(function (fila) {
-        if (fila === filaVacia) {
-          return;
-        }
-        const contenido = normalizarTexto(
-          Array.from(fila.cells).map(function (celda) { return celda.textContent; }).join(' ')
-        );
-        const coincide = contenido.includes(consulta);
-        fila.hidden = !coincide;
-        if (coincide) {
-          visibles += 1;
-        }
+    const limite = campo('o-limite').value;
+    const boton = campo('o-guardar');
+    boton.disabled = true;
+    try {
+      const orden = await datos.crearOrden({
+        equipo_id: equipoId,
+        aviso_id: campo('o-aviso').value || null,
+        titulo: titulo,
+        descripcion: campo('o-descripcion').value.trim() || null,
+        tipo: campo('o-tipo').value,
+        especialidad_requerida: campo('o-especialidad').value,
+        prioridad: campo('o-prioridad').value,
+        riesgo_seguridad: campo('o-riesgo').checked,
+        fecha_limite: limite ? new Date(limite).toISOString() : null,
+        creado_por_id: perfil.id
       });
 
-      celdaVacia.textContent = 'No se encontraron órdenes para «' + texto.trim() + '».';
-      filaVacia.hidden = visibles > 0;
-    }
-
-    campo.addEventListener('input', function () {
-      filtrar(campo.value);
-    });
-
-    // Búsqueda recibida desde otra página (?buscar=...).
-    const recibida = new URLSearchParams(window.location.search).get('buscar');
-    if (recibida) {
-      campo.value = recibida;
-      filtrar(recibida);
+      const fallos = [];
+      const marcados = Array.from(campo('o-tecnicos').querySelectorAll('input:checked'));
+      for (const casilla of marcados) {
+        try {
+          await datos.asignarTecnico(orden.id, casilla.value);
+        } catch (error) {
+          fallos.push(ui.mensajeError(error));
+        }
+      }
+      catalogos = null; // el aviso usado y los técnicos cambian: se vuelven a leer la próxima vez
+      el.dialogo.close();
+      await cargar();
+      ui.aviso(fallos.length
+        ? 'Orden creada, pero hubo problemas al asignar: ' + fallos.join(' ')
+        : 'Orden ' + ui.codigoOT(orden) + ' creada' + (marcados.length ? ' y asignada.' : '. Queda pendiente de asignación.'));
+    } catch (error) {
+      mostrarErrorOrden('No se pudo crear la orden: ' + ui.mensajeError(error));
+    } finally {
+      boton.disabled = false;
     }
   }
 
-  document.addEventListener('DOMContentLoaded', function () {
-    conectarMenuLateral();
-    conectarBusqueda();
-  });
+  /* --------------------------------- Inicio --------------------------------- */
+
+  ui.iniciar(async function (p) {
+    perfil = p;
+    el.periodo.innerHTML = PERIODOS.map(function (per) {
+      return '<option value="' + per.id + '">' + esc(per.etiqueta + ' · ' + ui.rangoTexto(per)) + '</option>';
+    }).join('');
+    const pedido = ui.parametro('periodo');
+    if (pedido && PERIODOS.some(function (per) { return per.id === pedido; })) el.periodo.value = pedido;
+    const recibida = ui.parametro('buscar');
+    if (recibida) el.busqueda.value = recibida;
+
+    ui.conectarBusquedaGlobal(function (t) { el.busqueda.value = t; filtrar(); });
+    el.busqueda.addEventListener('input', filtrar);
+    el.estado.addEventListener('change', filtrar);
+    el.tecnico.addEventListener('change', filtrar);
+    el.periodo.addEventListener('change', function () {
+      cargar().catch(function (e) { ui.aviso('No se pudo actualizar: ' + ui.mensajeError(e)); });
+    });
+    document.getElementById('btn-aplicar').addEventListener('click', function () {
+      cargar().catch(function (e) { ui.aviso('No se pudo actualizar: ' + ui.mensajeError(e)); });
+    });
+    document.getElementById('btn-restablecer').addEventListener('click', function () {
+      el.periodo.value = PERIODOS[0].id;
+      el.estado.value = '';
+      el.tecnico.value = '';
+      el.busqueda.value = '';
+      cargar().catch(function (e) { ui.aviso('No se pudo actualizar: ' + ui.mensajeError(e)); });
+    });
+    document.getElementById('btn-exportar').addEventListener('click', exportar);
+    document.getElementById('btn-nueva').addEventListener('click', abrirDialogo);
+    campo('o-aviso').addEventListener('change', alElegirAviso);
+    campo('o-especialidad').addEventListener('change', dibujarTecnicos);
+    campo('o-cancelar').addEventListener('click', function () { el.dialogo.close(); });
+    campo('form-orden').addEventListener('submit', guardarOrden);
+
+    await cargar();
+    if (ui.parametro('nueva')) abrirDialogo();
+  }, ['supervisor', 'admin'], 'ordenes de trabajo');
 })();
