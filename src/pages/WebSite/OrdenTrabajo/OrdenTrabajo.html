@@ -8,6 +8,8 @@
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
     <script src="../../../shared/supabase.js"></script>
+    <script src="../../../shared/ui.js"></script>
+    <script src="../../../shared/datos.js"></script>
     <script src="../../../shared/menu.js" defer></script>
 </head>
 <body>
@@ -19,14 +21,13 @@
                     <input type="text" placeholder="Buscar equipo, orden o repuesto...">
                 </div>
                 <div class="user-profile">
-                    <div class="notifications"><span class="indicator"></span>🔔</div>
                     <div class="user-info">
-                        <strong>María González</strong>
-                        <span>Supervisora de mantenimiento</span>
+                        <strong class="user-name"></strong>
+                        <span class="user-role"></span>
                     </div>
                 </div>
             </header>
-            
+
             <section class="content-area">
                 <header class="section-header">
                     <div>
@@ -34,64 +35,72 @@
                         <p>Estado de los equipos y trabajo pendiente en un solo lugar.</p>
                     </div>
                     <div class="header-actions">
-                        <button class="btn btn-outline">Exportar</button>
-                        <button class="btn btn-primary">Nueva orden</button>
+                        <button type="button" class="btn btn-outline" id="btn-exportar">Exportar</button>
+                        <button type="button" class="btn btn-primary" id="btn-nueva">Nueva orden</button>
                     </div>
                 </header>
-                
+
                 <div class="kpi-grid">
                     <div class="kpi-card">
                         <h3>Órdenes del período</h3>
-                        <div class="kpi-value">128</div>
-                        <p>116 de 128 equipos operativos</p>
-                        <small>24 abiertas · 104 finalizadas</small>
+                        <div class="kpi-value" id="k1-valor">—</div>
+                        <p id="k1-desc">&nbsp;</p>
+                        <small id="k1-sub">&nbsp;</small>
                     </div>
                     <div class="kpi-card">
                         <h3>Órdenes completadas</h3>
-                        <div class="kpi-value">104</div>
-                        <p>81,3 % del total del período</p>
-                        <small>Incluye correctivas y preventivas</small>
+                        <div class="kpi-value" id="k2-valor">—</div>
+                        <p id="k2-desc">&nbsp;</p>
+                        <small id="k2-sub">&nbsp;</small>
                     </div>
                     <div class="kpi-card">
                         <h3>Tiempo medio de resolución</h3>
-                        <div class="kpi-value">4,2 h</div>
-                        <p>Órdenes correctivas cerradas</p>
-                        <small>−18 % vs. período anterior</small>
+                        <div class="kpi-value" id="k3-valor">—</div>
+                        <p id="k3-desc">&nbsp;</p>
+                        <small id="k3-sub">&nbsp;</small>
                     </div>
                     <div class="kpi-card">
                         <h3>Dentro del plazo</h3>
-                        <div class="kpi-value">94 %</div>
-                        <p>98 de 104 órdenes completadas</p>
-                        <small>Meta de cumplimiento: 95 %</small>
+                        <div class="kpi-value" id="k4-valor">—</div>
+                        <p id="k4-desc">&nbsp;</p>
+                        <small id="k4-sub">&nbsp;</small>
                     </div>
                 </div>
-                
+
                 <div class="data-table-container">
                     <div class="filters">
                         <div class="filter-group">
-                            <label>Período</label>
-                            <select><option>01 nov – 13 nov 2026</option></select>
+                            <label for="f-periodo">Período</label>
+                            <select id="f-periodo"></select>
                         </div>
                         <div class="filter-group">
-                            <label>Estado</label>
-                            <select><option>Todos los estados</option></select>
+                            <label for="f-estado">Estado</label>
+                            <select id="f-estado">
+                                <option value="">Todos los estados</option>
+                                <option value="pendiente">Pendiente</option>
+                                <option value="asignada">Asignada</option>
+                                <option value="en_progreso">En curso</option>
+                                <option value="en_espera">En espera</option>
+                                <option value="completada">Completada</option>
+                                <option value="cancelada">Cancelada</option>
+                            </select>
                         </div>
                         <div class="filter-group">
-                            <label>Técnico responsable</label>
-                            <select><option>Todos los técnicos</option></select>
+                            <label for="f-tecnico">Técnico responsable</label>
+                            <select id="f-tecnico"><option value="">Todos los técnicos</option></select>
                         </div>
                         <div class="filter-actions">
-                            <button class="btn btn-dark">Aplicar filtros</button>
-                            <button class="btn btn-link">Restablecer</button>
+                            <button type="button" class="btn btn-dark" id="btn-aplicar">Aplicar filtros</button>
+                            <button type="button" class="btn btn-link" id="btn-restablecer">Restablecer</button>
                         </div>
                     </div>
-                    
+
                     <div class="table-header">
                         <h2>Registro de órdenes</h2>
-                        <span class="results-count">128 resultados</span>
-                        <input type="text" placeholder="Buscar por orden o equipo..." class="table-search">
+                        <span class="results-count" id="conteo-resultados">0 resultados</span>
+                        <input type="text" placeholder="Buscar por orden o equipo..." class="table-search" id="buscar-orden">
                     </div>
-                    
+
                     <table class="data-table">
                         <thead>
                             <tr>
@@ -103,53 +112,77 @@
                                 <th>ESTADO</th>
                             </tr>
                         </thead>
-                        <tbody>
-                            <tr>
-                                <td><strong>OT-0247</strong><br><small>Correctiva</small></td>
-                                <td><strong>Compresor C-11</strong><br><small>Sala de aire</small></td>
-                                <td>Ana Torres</td>
-                                <td>13 nov 2026 · 07:30</td>
-                                <td>3 h 40 min</td>
-                                <td><span class="status completed">Completada</span></td>
-                            </tr>
-                            <tr>
-                                <td><strong>OT-0248</strong><br><small>Correctiva</small></td>
-                                <td><strong>Bomba centrífuga B-04</strong><br><small>Línea 02</small></td>
-                                <td>Carlos Méndez</td>
-                                <td>13 nov 2026 · 09:10</td>
-                                <td>En espera</td>
-                                <td><span class="status pending">Pendiente</span></td>
-                            </tr>
-                            <tr>
-                                <td><strong>OT-0249</strong><br><small>Preventiva</small></td>
-                                <td><strong>Compresor C-12</strong><br><small>Sala de aire</small></td>
-                                <td>Luis Herrera</td>
-                                <td>13 nov 2026 · 09:25</td>
-                                <td>Sin iniciar</td>
-                                <td><span class="status programmed">Programada</span></td>
-                            </tr>
-                            <tr>
-                                <td><strong>OT-0246</strong><br><small>Correctiva</small></td>
-                                <td><strong>Motor eléctrico M-08</strong><br><small>Línea 01</small></td>
-                                <td>Ana Torres</td>
-                                <td>12 nov 2026 · 14:20</td>
-                                <td>En ejecución</td>
-                                <td><span class="status in-progress">En curso</span></td>
-                            </tr>
-                            <tr>
-                                <td><strong>OT-0245</strong><br><small>Preventiva</small></td>
-                                <td><strong>Banda transportadora T-02</strong><br><small>Empaque</small></td>
-                                <td>Pedro Rojas</td>
-                                <td>12 nov 2026 · 08:00</td>
-                                <td>2 h 15 min</td>
-                                <td><span class="status completed">Completada</span></td>
-                            </tr>
-                        </tbody>
+                        <tbody id="cuerpo-ordenes"></tbody>
                     </table>
+
+                    <div class="mt-pie-tabla">
+                        <span id="resumen-ordenes"></span>
+                        <div class="mt-paginacion" id="paginacion-ordenes"></div>
+                    </div>
                 </div>
             </section>
         </main>
     </div>
+
+    <dialog id="dlg-orden" class="mt-dialogo" aria-labelledby="dlg-orden-titulo">
+        <form id="form-orden" novalidate>
+            <h3 id="dlg-orden-titulo">Nueva orden de trabajo</h3>
+            <p class="mt-ayuda">La orden puede nacer de un aviso o crearse directamente. Los técnicos disponibles dependen de la especialidad.</p>
+
+            <label for="o-aviso">Aviso de origen (opcional)</label>
+            <select id="o-aviso"><option value="">Sin aviso: orden directa</option></select>
+
+            <label for="o-equipo">Equipo</label>
+            <select id="o-equipo"></select>
+
+            <label for="o-titulo">Título</label>
+            <input type="text" id="o-titulo" maxlength="120" autocomplete="off">
+
+            <label for="o-descripcion">Descripción</label>
+            <textarea id="o-descripcion" maxlength="500"></textarea>
+
+            <div class="mt-fila">
+                <div>
+                    <label for="o-tipo">Tipo</label>
+                    <select id="o-tipo">
+                        <option value="correctiva">Correctiva</option>
+                        <option value="preventiva">Preventiva</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="o-especialidad">Especialidad requerida</label>
+                    <select id="o-especialidad"></select>
+                </div>
+            </div>
+
+            <div class="mt-fila">
+                <div>
+                    <label for="o-prioridad">Prioridad</label>
+                    <select id="o-prioridad">
+                        <option value="alta">Alta</option>
+                        <option value="media" selected>Media</option>
+                        <option value="baja">Baja</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="o-limite">Fecha límite (opcional)</label>
+                    <input type="datetime-local" id="o-limite">
+                </div>
+            </div>
+
+            <div class="mt-checks"><label><input type="checkbox" id="o-riesgo"> Riesgo de seguridad (fuerza prioridad alta)</label></div>
+
+            <label>Técnicos a asignar</label>
+            <div class="mt-checks" id="o-tecnicos"></div>
+
+            <p class="mt-error" id="o-error" role="alert" hidden></p>
+            <div class="mt-acciones">
+                <button type="button" class="btn btn-outline" id="o-cancelar">Cancelar</button>
+                <button type="submit" class="btn btn-primary" id="o-guardar">Crear orden</button>
+            </div>
+        </form>
+    </dialog>
+
+    <script src="OrdenTrabajo.js"></script>
 </body>
-<script src="OrdenTrabajo.js"></script>
 </html>
