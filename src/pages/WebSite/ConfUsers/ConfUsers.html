@@ -8,6 +8,8 @@
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
     <script src="../../../shared/supabase.js"></script>
+    <script src="../../../shared/ui.js"></script>
+    <script src="../../../shared/datos.js"></script>
     <script src="../../../shared/menu.js" defer></script>
 </head>
 <body>
@@ -18,14 +20,11 @@
                 <input type="text" placeholder="Buscar equipo, orden o repuesto...">
             </div>
             <div class="user-actions">
-                <button class="notification-btn" aria-label="Notificaciones">
-                    <span class="indicator"></span>
-                </button>
                 <div class="divider-vertical"></div>
                 <div class="user-profile">
                     <div class="user-info">
-                        <span class="user-name">María González</span>
-                        <span class="user-role">Supervisora de mantenimiento</span>
+                        <span class="user-name"></span>
+                        <span class="user-role"></span>
                     </div>
                 </div>
             </div>
@@ -35,38 +34,38 @@
             <div class="page-header">
                 <div class="header-text">
                     <h2>Configuración de usuarios</h2>
-                    <p>Administra accesos, roles y permisos del equipo de mantenimiento.</p>
+                    <p>Administra accesos, roles y especialidades del equipo de mantenimiento.</p>
                 </div>
                 <div class="header-actions">
-                    <button class="btn btn-outline">Exportar</button>
-                    <button class="btn btn-primary">Invitar usuario</button>
+                    <button type="button" class="btn btn-outline" id="btn-exportar">Exportar</button>
+                    <button type="button" class="btn btn-primary" id="btn-invitar">Invitar usuario</button>
                 </div>
             </div>
 
             <section class="metrics-grid">
                 <div class="metric-card">
                     <h3 class="card-title">Usuarios registrados</h3>
-                    <div class="card-value">32</div>
-                    <p class="card-desc">Personal de Planta Norte</p>
-                    <span class="card-subtext">28 activos · 2 invitados · 2 inactivos</span>
+                    <div class="card-value" id="c1-valor">—</div>
+                    <p class="card-desc" id="c1-desc">&nbsp;</p>
+                    <span class="card-subtext" id="c1-sub">&nbsp;</span>
                 </div>
                 <div class="metric-card">
                     <h3 class="card-title">Técnicos</h3>
-                    <div class="card-value">18</div>
+                    <div class="card-value" id="c2-valor">—</div>
                     <p class="card-desc">Ejecución de mantenimiento</p>
-                    <span class="card-subtext">17 activos · 1 invitación pendiente</span>
+                    <span class="card-subtext" id="c2-sub">&nbsp;</span>
                 </div>
                 <div class="metric-card">
                     <h3 class="card-title">Supervisores</h3>
-                    <div class="card-value">04</div>
-                    <p class="card-desc">Coordinación y aprobación</p>
-                    <span class="card-subtext">4 usuarios activos</span>
+                    <div class="card-value" id="c3-valor">—</div>
+                    <p class="card-desc">Coordinación y asignación</p>
+                    <span class="card-subtext" id="c3-sub">&nbsp;</span>
                 </div>
                 <div class="metric-card">
-                    <h3 class="card-title">Operarios</h3>
-                    <div class="card-value">10</div>
-                    <p class="card-desc">Reporte y seguimiento de fallas</p>
-                    <span class="card-subtext">7 activos · 1 invitado · 2 inactivos</span>
+                    <h3 class="card-title">Otros roles</h3>
+                    <div class="card-value" id="c4-valor">—</div>
+                    <p class="card-desc">Producción, bodega y jefatura</p>
+                    <span class="card-subtext" id="c4-sub">&nbsp;</span>
                 </div>
             </section>
 
@@ -74,19 +73,16 @@
                 <div class="panel users-directory">
                     <div class="panel-header">
                         <h3>Usuarios del espacio</h3>
-                        <span class="user-count">32 usuarios</span>
+                        <span class="user-count" id="conteo-usuarios">0 usuarios</span>
                     </div>
                     <div class="panel-filters">
-                        <input type="text" placeholder="Buscar por nombre o correo…" class="search-input">
-                        <select class="role-select">
-                            <option value="todos">Todos los roles</option>
-                        </select>
+                        <input type="text" id="buscar-usuario" placeholder="Buscar por nombre o correo…" class="search-input">
+                        <select class="role-select" id="filtro-rol"></select>
                     </div>
                     <div class="status-tabs">
-                        <button class="tab active">Todos 32</button>
-                        <button class="tab">Activos 28</button>
-                        <button class="tab">Invitados 2</button>
-                        <button class="tab">Inactivos 2</button>
+                        <button type="button" class="tab active" data-estado="todos">Todos <span id="e-todos">0</span></button>
+                        <button type="button" class="tab" data-estado="activo">Activos <span id="e-activo">0</span></button>
+                        <button type="button" class="tab" data-estado="inactivo">Inactivos <span id="e-inactivo">0</span></button>
                     </div>
                     <div class="table-container">
                         <table class="users-table">
@@ -98,124 +94,73 @@
                                     <th>ACCIÓN</th>
                                 </tr>
                             </thead>
-                            <tbody>
-                                <tr>
-                                    <td>
-                                        <div class="user-cell">
-                                            <span class="name">Carlos Méndez</span>
-                                            <span class="email">carlos.mendez@planta.com</span>
-                                        </div>
-                                    </td>
-                                    <td>Técnico</td>
-                                    <td><span class="status-badge active">Activo</span></td>
-                                    <td><button class="btn-text">Editar</button></td>
-                                </tr>
-                                <tr>
-                                    <td>
-                                        <div class="user-cell">
-                                            <span class="name">Ana Torres</span>
-                                            <span class="email">ana.torres@planta.com</span>
-                                        </div>
-                                    </td>
-                                    <td>Técnico</td>
-                                    <td><span class="status-badge active">Activo</span></td>
-                                    <td><button class="btn-text">Editar</button></td>
-                                </tr>
-                                <tr>
-                                    <td>
-                                        <div class="user-cell">
-                                            <span class="name">Luis Herrera</span>
-                                            <span class="email">luis.herrera@planta.com</span>
-                                        </div>
-                                    </td>
-                                    <td>Técnico</td>
-                                    <td><span class="status-badge active">Activo</span></td>
-                                    <td><button class="btn-text">Editar</button></td>
-                                </tr>
-                                <tr>
-                                    <td>
-                                        <div class="user-cell">
-                                            <span class="name">Elena Vargas</span>
-                                            <span class="email">elena.vargas@planta.com</span>
-                                        </div>
-                                    </td>
-                                    <td>Operaria</td>
-                                    <td><span class="status-badge pending">Invitada</span></td>
-                                    <td><button class="btn-text">Editar</button></td>
-                                </tr>
-                            </tbody>
+                            <tbody id="cuerpo-usuarios"></tbody>
                         </table>
                     </div>
                     <div class="pagination">
-                        <span class="page-info">Mostrando 1–7 de 32 usuarios</span>
-                        <div class="page-controls">
-                            <button class="btn-icon">&lt;</button>
-                            <button class="btn-icon active">1</button>
-                            <button class="btn-icon">&gt;</button>
-                        </div>
+                        <span class="page-info" id="resumen-usuarios"></span>
+                        <div class="mt-paginacion" id="paginacion-usuarios"></div>
                     </div>
                 </div>
 
                 <div class="panel roles-management">
                     <div class="panel-header">
                         <h3>Roles y permisos</h3>
-                        <p>Define qué puede hacer cada perfil.</p>
+                        <p>Qué puede hacer cada perfil.</p>
                     </div>
-                    <div class="role-tabs">
-                        <button class="tab active">Técnicos</button>
-                        <button class="tab">Supervisores</button>
-                        <button class="tab">Operarios</button>
-                    </div>
+                    <div class="role-tabs" id="tabs-roles"></div>
                     <div class="role-details">
-                        <h4>Técnico</h4>
-                        <p>18 usuarios · Solo órdenes y equipos asignados.</p>
+                        <h4 id="rol-titulo"></h4>
+                        <p id="rol-detalle"></p>
                     </div>
-                    <div class="permissions-list">
-                        <div class="permission-header">
-                            <span>PERMISO</span>
-                            <span>ACCESO</span>
-                        </div>
-                        <div class="permission-item">
-                            <span>Reportar fallas</span>
-                            <input type="checkbox" checked class="toggle">
-                        </div>
-                        <div class="permission-item">
-                            <span>Ver órdenes asignadas</span>
-                            <input type="checkbox" checked class="toggle">
-                        </div>
-                        <div class="permission-item">
-                            <span>Actualizar intervenciones</span>
-                            <input type="checkbox" checked class="toggle">
-                        </div>
-                        <div class="permission-item">
-                            <span>Solicitar repuestos</span>
-                            <input type="checkbox" checked class="toggle">
-                        </div>
-                        <div class="permission-item">
-                            <span>Aprobar cierres de órdenes</span>
-                            <input type="checkbox" class="toggle">
-                        </div>
-                        <div class="permission-item">
-                            <span>Administrar usuarios</span>
-                            <input type="checkbox" class="toggle">
-                        </div>
-                        <div class="permission-item">
-                            <span>Exportar reportes globales</span>
-                            <input type="checkbox" class="toggle">
-                        </div>
-                    </div>
+                    <div class="permissions-list" id="lista-permisos"></div>
                     <div class="changes-alert">
-                        <p class="alert-title">Los cambios se aplicarán a los 18 técnicos.</p>
-                        <p class="alert-desc">No modifican los permisos de otros roles.</p>
-                    </div>
-                    <div class="form-actions">
-                        <button class="btn btn-outline">Descartar</button>
-                        <button class="btn btn-primary">Guardar permisos</button>
+                        <p class="alert-title">Los permisos se muestran solo para consulta.</p>
+                        <p class="alert-desc">Cada rol se controla con las políticas de seguridad de la base de datos; para cambiarlos hay que modificar esas políticas.</p>
                     </div>
                 </div>
             </section>
         </main>
     </div>
+
+    <dialog id="dlg-usuario" class="mt-dialogo" aria-labelledby="dlg-usuario-titulo">
+        <form id="form-usuario" novalidate>
+            <h3 id="dlg-usuario-titulo">Editar usuario</h3>
+            <p class="mt-ayuda" id="u-aviso-propio" hidden>Es tu propia cuenta: no puedes cambiar tu rol ni desactivarla.</p>
+
+            <label for="u-nombre">Nombre</label>
+            <input type="text" id="u-nombre" maxlength="120" autocomplete="off">
+
+            <label for="u-correo">Correo</label>
+            <input type="text" id="u-correo" readonly>
+
+            <div class="mt-fila">
+                <div>
+                    <label for="u-rol">Rol</label>
+                    <select id="u-rol"></select>
+                </div>
+                <div>
+                    <label for="u-activo">Estado</label>
+                    <select id="u-activo">
+                        <option value="1">Activo</option>
+                        <option value="0">Inactivo</option>
+                    </select>
+                </div>
+            </div>
+
+            <div id="u-bloque-especialidades">
+                <label>Especialidades</label>
+                <div class="mt-checks" id="u-especialidades"></div>
+            </div>
+
+            <p class="mt-error" id="u-error" role="alert" hidden></p>
+            <div class="mt-acciones">
+                <button type="button" class="btn btn-outline" id="u-cancelar">Cancelar</button>
+                <button type="submit" class="btn btn-primary" id="u-guardar">Guardar</button>
+            </div>
+        </form>
+    </dialog>
+
     <script src="ConfUsers.js"></script>
 </body>
 </html>
