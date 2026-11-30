@@ -23,11 +23,19 @@ ALTER TABLE ordenes_trabajo
  
 -- CA-3-4: la prioridad es alta, media o baja. La columna gravedad (que admitía 'critica')
 -- se convierte en prioridad.
-UPDATE ordenes_trabajo SET gravedad = 'alta' WHERE gravedad = 'critica';
-ALTER TABLE ordenes_trabajo DROP CONSTRAINT IF EXISTS ordenes_trabajo_gravedad_check;
-ALTER TABLE ordenes_trabajo RENAME COLUMN gravedad TO prioridad;
-ALTER TABLE ordenes_trabajo
-    ADD CONSTRAINT ordenes_prioridad_valida
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+               WHERE table_schema = 'public' AND table_name = 'ordenes_trabajo' AND column_name = 'gravedad') THEN
+        UPDATE public.ordenes_trabajo SET gravedad = 'alta' WHERE gravedad = 'critica';
+        ALTER TABLE public.ordenes_trabajo DROP CONSTRAINT IF EXISTS ordenes_trabajo_gravedad_check;
+        ALTER TABLE public.ordenes_trabajo RENAME COLUMN gravedad TO prioridad;
+    END IF;
+END
+$$;
+
+ALTER TABLE public.ordenes_trabajo DROP CONSTRAINT IF EXISTS ordenes_prioridad_valida;
+ALTER TABLE public.ordenes_trabajo ADD CONSTRAINT ordenes_prioridad_valida
     CHECK (prioridad IN ('alta', 'media', 'baja'));
  
 COMMENT ON COLUMN ordenes_trabajo.prioridad IS
