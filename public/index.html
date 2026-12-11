@@ -3,19 +3,27 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>MANTTO - Inicio</title>
-    <!-- Ruta ajustada a la carpeta public/ y respetando la mayúscula de Styles -->
-    <!-- <link rel="stylesheet" href="../src/Styles/global.css"> -->
+    <title>MANTTO — Sistema de Gestión de Mantenimiento</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
         :root {
             --primary-dark: #142C32;
+            --primary-light: #294349;
             --bg-light: #F3F5F2;
             --text-dark: #142C32;
+            --text-muted: #53666A;
             --accent-lime: #D5F66A;
             --border-subtle: #DCE2DD;
+            --surface: #FFFFFF;
+        }
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
         }
         body {
-            margin: 0;
             padding: 20px;
             font-family: 'Inter', system-ui, sans-serif;
             background-color: var(--bg-light);
@@ -24,85 +32,101 @@
             justify-content: center;
             align-items: center;
             min-height: 100vh;
-            box-sizing: border-box;
         }
         .container {
             text-align: center;
-            background: #FFFFFF;
-            padding: 40px;
-            border-radius: 12px;
-            box-shadow: 0 4px 12px rgba(20, 44, 50, 0.08);
-            max-width: 560px;
+            background: var(--surface);
+            padding: 40px 32px;
+            border-radius: 14px;
+            border: 1px solid var(--border-subtle);
+            box-shadow: 0 8px 24px rgba(20, 44, 50, 0.08);
+            max-width: 520px;
             width: 100%;
         }
         .brand {
             color: var(--primary-dark);
             font-size: 32px;
-            font-weight: bold;
-            margin-bottom: 12px;
+            font-weight: 700;
             letter-spacing: 1px;
         }
+        .company {
+            margin-top: 4px;
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: 1.4px;
+            color: var(--text-muted);
+            text-transform: uppercase;
+        }
         .subtitle {
-            margin: 0 0 28px 0;
-            font-size: 16px;
-            opacity: 0.85;
+            margin: 16px 0 28px;
+            font-size: 15px;
+            color: var(--text-muted);
+            line-height: 1.5;
+        }
+        .session-card {
+            background: var(--bg-light);
+            border: 1px solid var(--border-subtle);
+            border-radius: 10px;
+            padding: 16px;
+            margin-bottom: 24px;
+            text-align: left;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+        }
+        .session-card[hidden] {
+            display: none;
+        }
+        .session-name {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--primary-dark);
+        }
+        .session-role {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-top: 2px;
         }
         .primary-actions {
             display: flex;
             gap: 12px;
             justify-content: center;
             flex-wrap: wrap;
-            margin-bottom: 28px;
         }
         .btn {
-            display: inline-block;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
             padding: 12px 22px;
             background-color: var(--accent-lime);
             color: var(--primary-dark);
             text-decoration: none;
-            font-weight: bold;
+            font-size: 14px;
+            font-weight: 600;
             border-radius: 8px;
-            transition: opacity 0.2s, transform 0.1s;
+            border: none;
+            cursor: pointer;
+            transition: opacity 0.2s;
         }
         .btn-secondary {
             background-color: var(--primary-dark);
             color: #FFFFFF;
         }
-        .btn:hover {
-            opacity: 0.88;
-        }
-        .modules-nav {
-            border-top: 1px solid var(--border-subtle);
-            padding-top: 20px;
-        }
-        .modules-group + .modules-group {
-            margin-top: 22px;
-        }
-        .modules-title {
-            font-size: 13px;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-            margin: 0 0 12px 0;
-            opacity: 0.7;
-        }
-        .modules-list {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 8px;
-            justify-content: center;
-        }
-        .module-link {
-            font-size: 14px;
+        .btn-outline {
+            background-color: transparent;
             color: var(--primary-dark);
-            text-decoration: none;
-            padding: 6px 12px;
             border: 1px solid var(--border-subtle);
-            border-radius: 6px;
-            background-color: var(--bg-light);
-            transition: background-color 0.2s;
+            padding: 8px 14px;
+            font-size: 12px;
         }
-        .module-link:hover {
-            background-color: var(--accent-lime);
+        .btn:hover {
+            opacity: 0.9;
+        }
+        .status-text {
+            margin-top: 20px;
+            font-size: 12px;
+            color: var(--text-muted);
         }
     </style>
 </head>
@@ -110,24 +134,78 @@
     <main class="container">
         <header>
             <div class="brand">MANTTO</div>
-            <p class="subtitle">Bienvenido al Sistema de Supervisión Industrial</p>
+            <div class="company">Manufacturas Andina S.A.</div>
+            <p class="subtitle">Sistema de Gestión de Mantenimiento de Activos (SGMA)</p>
         </header>
 
-        <div class="primary-actions">
-            <a href="../src/pages/AppMobile/InicioSesion/InicioSesion.html" class="btn">Iniciar Sesión</a>
-            <a href="../src/pages/WebSite/Dashboard/Dashboard.html" class="btn btn-secondary">Ir al Dashboard</a>
+        <section class="session-card" id="session-card" hidden>
+            <div>
+                <div class="session-name" id="session-name"></div>
+                <div class="session-role" id="session-role"></div>
+            </div>
+            <button type="button" class="btn btn-outline" id="btn-logout">Cerrar sesión</button>
+        </section>
+
+        <div class="primary-actions" id="primary-actions">
+            <a href="../src/pages/AppMobile/InicioSesion/InicioSesion.html" class="btn">Iniciar sesión</a>
         </div>
 
-        <nav class="modules-nav" aria-label="Accesos directos a vistas del sistema">
-            <div class="modules-group">
-                <p class="modules-title">Aplicación móvil</p>
-                <div class="modules-list">
-                    <a href="../src/pages/AppMobile/inicio/inicio.html" class="module-link">Inicio Técnico</a>
-                    <a href="../src/pages/AppMobile/Ordenes-Trabajo/OrdenTrabajo.html" class="module-link">Órdenes de Trabajo</a>
-                    <a href="../src/pages/AppMobile/ReportarFallas/ReportarFallas.html" class="module-link">Reportar Fallas</a>
-                </div>
-            </div>
-        </nav>
+        <p class="status-text" id="status-text">Verificando estado de sesión…</p>
     </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+    <script src="../src/shared/supabase.js"></script>
+    <script src="../src/shared/sesion.js"></script>
+    <script src="../src/shared/Datos.js"></script>
+    <script src="../src/shared/mantto-app.js"></script>
+    <script>
+        (function () {
+            'use strict';
+
+            const sesionCard = document.getElementById('session-card');
+            const sesionNombre = document.getElementById('session-name');
+            const sesionRol = document.getElementById('session-role');
+            const acciones = document.getElementById('primary-actions');
+            const estado = document.getElementById('status-text');
+            const btnLogout = document.getElementById('btn-logout');
+
+            btnLogout.addEventListener('click', function () {
+                window.mantto.sesion.cerrarSesion();
+            });
+
+            async function iniciarPortada() {
+                const S = window.mantto.sesion;
+                try {
+                    const perfil = await S.perfilActual({ permitirOffline: true });
+                    if (perfil && perfil.activo !== false) {
+                        sesionNombre.textContent = perfil.nombre;
+                        sesionRol.textContent = S.etiquetaRol(perfil.rol);
+                        sesionCard.hidden = false;
+
+                        const esOperacionTerreno = perfil.rol === 'tecnico' || perfil.rol === 'produccion';
+                        if (esOperacionTerreno) {
+                            acciones.innerHTML =
+                                '<a href="../src/pages/AppMobile/inicio/inicio.html" class="btn">Ir a la App Móvil</a>';
+                        } else {
+                            acciones.innerHTML =
+                                '<a href="../src/pages/WebSite/Dashboard/Dashboard.html" class="btn">Ir al Panel Web</a>' +
+                                '<a href="../src/pages/AppMobile/inicio/inicio.html" class="btn btn-secondary">Abrir Vista Móvil</a>';
+                        }
+                        estado.textContent = 'Sesión activa verificada.';
+                        return;
+                    }
+                } catch (_err) {
+                    // Sin sesión o error de conexión: muestra ingreso estándar
+                }
+
+                sesionCard.hidden = true;
+                acciones.innerHTML =
+                    '<a href="../src/pages/AppMobile/InicioSesion/InicioSesion.html" class="btn">Iniciar sesión</a>';
+                estado.textContent = 'Debes iniciar sesión con tu cuenta corporativa para continuar.';
+            }
+
+            document.addEventListener('DOMContentLoaded', iniciarPortada);
+        })();
+    </script>
 </body>
 </html>

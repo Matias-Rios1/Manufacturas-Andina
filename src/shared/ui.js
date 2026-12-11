@@ -1,15 +1,13 @@
 /**
  * ui.js — Utilidades de interfaz compartidas por las páginas del sitio web.
- * Se carga después de supabase.js y antes de datos.js y del script de cada página.
+ * Se carga después de supabase.js y sesion.js, y antes de Datos.js y del script de cada página.
  */
 (function () {
   'use strict';
   window.mantto = window.mantto || {};
 
   const config = {
-    // El esquema no tiene una tabla de plantas; si hubiera más de una, créala y reemplaza este valor.
     PLANTA: 'Planta Norte',
-    // Meta (%) de cumplimiento de plazos y de mantención preventiva.
     META_CUMPLIMIENTO: 95
   };
 
@@ -26,7 +24,6 @@
       .trim();
   }
 
-  // Evita que un texto de la base de datos se interprete como HTML.
   function esc(texto) {
     return String(texto == null ? '' : texto)
       .replace(/&/g, '&amp;')
@@ -71,7 +68,6 @@
     return numero(total ? (parte * 100) / total : 0, decimales == null ? 0 : decimales) + ' %';
   }
 
-  // 3,667 h → «3 h 40 min»
   function duracion(horas) {
     if (horas == null) return '—';
     const minutos = Math.round(horas * 60);
@@ -103,6 +99,11 @@
 
   function parametro(nombre) {
     return new URLSearchParams(window.location.search).get(nombre);
+  }
+
+  function esApple() {
+    const plataforma = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.userAgent || '';
+    return /Mac|iPhone|iPad|iPod|macOS/i.test(plataforma);
   }
 
   /* --------------------------------- Períodos --------------------------------- */
@@ -163,7 +164,6 @@
     temporizadorAviso = setTimeout(function () { nodo.style.opacity = '0'; }, 3200);
   }
 
-  // Dibuja «‹ 1 2 3 … 22 ›» y avisa cuando se elige otra página.
   function paginacion(contenedor, paginaActual, totalPaginas, alCambiar) {
     const paginas = [];
     for (let n = 1; n <= totalPaginas; n += 1) {
@@ -212,7 +212,6 @@
     'centro de ayuda': '../CentroAyuda/CentroAyuda.html'
   };
 
-  // Marca la sección activa del menú y navega a las demás. seccionActual es una clave de RUTAS_MENU.
   function conectarMenuLateral(seccionActual) {
     document.querySelectorAll('.nav-item').forEach(function (enlace) {
       const seccion = normalizar(enlace.textContent.replace(/[^\p{L}\s]/gu, ''));
@@ -229,12 +228,11 @@
     });
   }
 
-  // Búsqueda de la barra superior: Enter ejecuta alBuscar o abre Equipos con el texto. Ctrl/⌘ + K enfoca el campo.
   function conectarBusquedaGlobal(alBuscar) {
     const campo = document.querySelector('.topbar .search-bar input, .header-search input');
     if (!campo) return;
     const atajo = document.querySelector('.topbar .search-bar .atajo');
-    if (atajo && !/Mac|iPhone|iPad/.test(navigator.platform || '')) atajo.textContent = 'Ctrl K';
+    if (atajo && !esApple()) atajo.textContent = 'Ctrl K';
     campo.addEventListener('keydown', function (evento) {
       if (evento.key !== 'Enter') return;
       const texto = campo.value.trim();
@@ -259,12 +257,11 @@
     document.querySelectorAll('[data-hora]').forEach(function (nodo) { nodo.textContent = ahora; });
   }
 
-  // Descarga un CSV (separador «;» y BOM para que Excel lo abra con tildes).
   function descargarCsv(nombre, filas) {
     const texto = filas.map(function (fila) {
       return fila.map(function (celda) {
         let s = String(celda == null ? '' : celda);
-        if (typeof celda === 'string' && /^[=+\-@]/.test(s)) s = "'" + s; // evita fórmulas en Excel
+        if (typeof celda === 'string' && /^[=+\-@]/.test(s)) s = "'" + s;
         return /[";\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
       }).join(';');
     }).join('\r\n');
@@ -278,12 +275,12 @@
     setTimeout(function () { URL.revokeObjectURL(enlace.href); }, 1000);
   }
 
-  // Punto de entrada de cada página: exige sesión (y rol, si se indica), activa el menú y ejecuta principal(perfil).
   function iniciar(principal, roles, seccion) {
     document.addEventListener('DOMContentLoaded', async function () {
       if (seccion) conectarMenuLateral(seccion);
       try {
-        const perfil = await window.mantto.datos.exigirSesion(roles);
+        const opciones = Array.isArray(roles) ? { rolesPermitidos: roles } : roles;
+        const perfil = await window.mantto.datos.exigirSesion(opciones);
         if (!perfil) return;
         await principal(perfil);
       } catch (error) {

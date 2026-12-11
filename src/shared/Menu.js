@@ -1,7 +1,6 @@
 /**
- * menu.js — Menú lateral único para todas las páginas de src/pages/WebSite/.
- * Se carga en el <head> de cada página, antes de los scripts propios.
- * Reemplaza el <aside>/.sidebar existente y marca la sección activa según la carpeta.
+ * Menu.js — Menú lateral único para todas las páginas de src/pages/WebSite/.
+ * Muestra usuario y rol reales con botón de cerrar/iniciar sesión (DoD-6).
  */
 (function () {
   'use strict';
@@ -27,6 +26,15 @@
     }
   ];
 
+  const ETIQUETAS_ROL = {
+    admin: 'Administrador',
+    supervisor: 'Supervisor',
+    tecnico: 'Técnico',
+    produccion: 'Producción',
+    bodega: 'Bodega',
+    jefatura: 'Jefatura'
+  };
+
   const ICONO = '<svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="14" height="14" rx="2"/></svg>';
 
   const ESTILO = `
@@ -39,12 +47,33 @@
     .mt-item{display:flex;align-items:center;gap:10px;padding:11px 10px;border-radius:8px;color:#E5EEEA;font-size:12.5px;font-weight:500;text-decoration:none;white-space:nowrap}
     .mt-item:hover{background:#294349}
     .mt-item.activo{background:#D5F66A;color:#142C32;font-weight:600}
-    .mt-sesion{margin-top:auto;background:#294349;border-radius:8px;padding:11px 12px;font-size:10px;color:#ABC0BA}
+    .mt-sesion{margin-top:auto;background:#294349;border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px}
+    .mt-sesion-info{display:flex;flex-direction:column;gap:2px}
+    .mt-sesion-nombre{font-size:12px;font-weight:600;color:#FFFFFF;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .mt-sesion-rol{font-size:10px;color:#C4D0CE}
+    .mt-sesion-btn{width:100%;padding:7px 10px;border:1px solid #48656C;border-radius:6px;background:transparent;color:#D5F66A;font-size:11px;font-weight:600;cursor:pointer;text-align:center;text-decoration:none;display:block}
+    .mt-sesion-btn:hover{background:#142C32}
   `;
 
+  function escaparHtml(texto) {
+    return String(texto || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
   function carpetaActual() {
-    const partes = location.pathname.split('/').filter(Boolean);
+    const partes = window.location.pathname.split('/').filter(Boolean);
     return partes.length >= 2 ? partes[partes.length - 2] : '';
+  }
+
+  function rutaLogin() {
+    if (window.mantto && window.mantto.sesion && typeof window.mantto.sesion.rutaLogin === 'function') {
+      return window.mantto.sesion.rutaLogin();
+    }
+    return '../../AppMobile/InicioSesion/InicioSesion.html';
   }
 
   function construirMenu() {
@@ -63,28 +92,105 @@
       '<div class="mt-brand">MANTTO</div>' +
       '<span class="mt-sub">SUPERVISIÓN INDUSTRIAL</span>' +
       secciones +
-      '<div class="mt-sesion" id="mt-sesion">Sesión: sin iniciar</div>' +
+      '<div class="mt-sesion" id="mt-sesion">' +
+        '<div class="mt-sesion-info">' +
+          '<span class="mt-sesion-nombre">Verificando sesión…</span>' +
+          '<span class="mt-sesion-rol">Manufacturas Andina S.A.</span>' +
+        '</div>' +
+      '</div>' +
       '</aside>';
   }
 
+  function actualizarSesion(perfil) {
+    const caja = document.getElementById('mt-sesion');
+    if (!caja) return;
+
+    if (perfil) {
+      const rolLegible = ETIQUETAS_ROL[perfil.rol] || perfil.rol;
+      caja.innerHTML =
+        '<div class="mt-sesion-info">' +
+          '<span class="mt-sesion-nombre">' + escaparHtml(perfil.nombre) + '</span>' +
+          '<span class="mt-sesion-rol">' + escaparHtml(rolLegible) + '</span>' +
+        '</div>' +
+        '<button type="button" class="mt-sesion-btn" id="mt-btn-logout">Cerrar sesión</button>';
+
+      const btn = document.getElementById('mt-btn-logout');
+      if (btn) {
+        btn.addEventListener('click', function () {
+          if (window.mantto && window.mantto.sesion) {
+            window.mantto.sesion.cerrarSesion();
+          } else if (window.mantto && window.mantto.datos) {
+            window.mantto.datos.cerrarSesion();
+          } else {
+            window.location.href = rutaLogin();
+          }
+        });
+      }
+
+      document.querySelectorAll('.user-name').forEach(function (el) {
+        el.textContent = perfil.nombre;
+      });
+      document.querySelectorAll('.user-role').forEach(function (el) {
+        el.textContent = rolLegible;
+      });
+    } else {
+      caja.innerHTML =
+        '<div class="mt-sesion-info">' +
+          '<span class="mt-sesion-nombre">Sin sesión activa</span>' +
+          '<span class="mt-sesion-rol">Acceso restringido</span>' +
+        '</div>' +
+        '<a class="mt-sesion-btn" href="' + escaparHtml(rutaLogin()) + '">Iniciar sesión</a>';
+    }
+  }
+
+  function sincronizarEstadoInicial() {
+    if (window.mantto && window.mantto.perfilActual) {
+      actualizarSesion(window.mantto.perfilActual);
+      return;
+    }
+    if (window.mantto && window.mantto.sesion) {
+      const cache = window.mantto.sesion.perfilCacheado();
+      if (cache) actualizarSesion(cache);
+      window.mantto.sesion.perfilActual({ permitirOffline: false })
+        .then(function (perfil) { actualizarSesion(perfil); })
+        .catch(function () { actualizarSesion(null); });
+      return;
+    }
+    actualizarSesion(null);
+  }
+
   function montar() {
-  const estilo = document.createElement('style');
-  estilo.textContent = ESTILO + `
-    body { display: flex !important; align-items: stretch; min-height: 100vh; margin: 0; }
-    body > :not(.mt-sidebar) { flex: 1; min-width: 0; }
-  `;
-  document.head.appendChild(estilo);
+    if (!document.getElementById('mt-menu-estilo')) {
+      const estilo = document.createElement('style');
+      estilo.id = 'mt-menu-estilo';
+      estilo.textContent = ESTILO + `
+        body { display: flex !important; align-items: stretch; min-height: 100vh; margin: 0; }
+        body > :not(.mt-sidebar) { flex: 1; min-width: 0; }
+      `;
+      document.head.appendChild(estilo);
+    }
 
-  // Solo quita el menú antiguo: <aside> hijo directo de body (Dashboard) o elementos .sidebar.
-  document.querySelectorAll('body > aside, .sidebar').forEach(function (viejo) { viejo.remove(); });
+    document.querySelectorAll('body > aside, .sidebar').forEach(function (viejo) {
+      if (viejo.id !== 'mt-sidebar') viejo.remove();
+    });
 
-  const contenedor = document.createElement('div');
-  contenedor.innerHTML = construirMenu();
-  document.body.insertBefore(contenedor.firstElementChild, document.body.firstChild);
-}
+    if (!document.getElementById('mt-sidebar')) {
+      const contenedor = document.createElement('div');
+      contenedor.innerHTML = construirMenu();
+      document.body.insertBefore(contenedor.firstElementChild, document.body.firstChild);
+    }
 
-  // Expuesto para que las páginas puedan mostrar el usuario con sesión.
-  window.manttoMenu = { montar: montar };
+    sincronizarEstadoInicial();
+  }
+
+  window.addEventListener('mantto:sesion', function (evento) {
+    actualizarSesion(evento.detail ? evento.detail.perfil : null);
+  });
+
+  window.manttoMenu = {
+    montar: montar,
+    actualizarSesion: actualizarSesion
+  };
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', montar);

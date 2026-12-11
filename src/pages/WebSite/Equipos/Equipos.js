@@ -56,35 +56,8 @@
     archivo: document.getElementById('archivo-planilla')
   };
 
-  // Navegación del menú lateral: marca la sección activa y navega entre páginas.
-  const RUTAS = {
-    'dashboard': '../Dashboard/Dashboard.html',
-    'equipos': '../Equipos/Equipos.html',
-    'ordenes de trabajo': '../OrdenTrabajo/OrdenTrabajo.html',
-    'inventario': '../Inventario/Inventario.html',
-    'codigos qr': '../CodigoQR/CodigoQR.html',
-    'reportes': '../ReportesAnaliticos/ReportesAnaliticos.html',
-    'configuracion': '../ConfUsers/ConfUsers.html',
-    'centro de ayuda': '../CentroAyuda/CentroAyuda.html'
-  };
-
-  function conectarMenuLateral() {
-    document.querySelectorAll('.nav-item').forEach(function (enlace) {
-      const seccion = ui.normalizar(enlace.textContent.replace(/[^\p{L}\s]/gu, ''));
-      if (seccion === 'codigos qr') {
-        enlace.classList.add('active');
-        enlace.setAttribute('aria-current', 'page');
-      }
-      enlace.addEventListener('click', function (evento) {
-        evento.preventDefault();
-        if (RUTAS[seccion] && seccion !== 'codigos qr') window.location.href = RUTAS[seccion];
-      });
-    });
-  }
-
   /* ------------------------------- Carga de datos ------------------------------- */
 
-  // Convierte una fila de la base de datos al formato que usan la tabla y el panel.
   function adaptar(fila) {
     const editado = fila.actualizado_en && fila.creado_en &&
       new Date(fila.actualizado_en) - new Date(fila.creado_en) > 1000 ? fila.actualizado_en : null;
@@ -115,7 +88,6 @@
     return equipos.find(function (e) { return e.id === id; });
   }
 
-  // Ubicaciones reales: alimentan el filtro y las sugerencias del campo Ubicación.
   function llenarUbicaciones() {
     const lista = Array.from(new Set(equipos.map(function (e) { return e.ubicacion; }))).sort();
     const valor = el.ubicacion.value;
@@ -361,7 +333,6 @@
 
   /* ------------------------- Importación de planillas ------------------------- */
 
-  // Lee un CSV separado por comas o punto y coma (admite comillas).
   function leerCsv(texto) {
     const limpio = texto.replace(/^\uFEFF/, '');
     const primeraLinea = limpio.split(/\r?\n/, 1)[0];
@@ -422,7 +393,6 @@
     return { alta: 'alta', media: 'media', baja: 'baja' }[valor] || null;
   }
 
-  // Separa las filas válidas de las que tienen observaciones. Las válidas quedan listas para insertar.
   function analizarPlanilla(filas) {
     const columnas = filas[0].map(function (titulo) { return COLUMNAS[normalizar(titulo)] || null; });
     if (columnas.indexOf('id') === -1 || columnas.indexOf('nombre') === -1) return null;
@@ -528,7 +498,6 @@
   /* --------------------------------- Inicio --------------------------------- */
 
   ui.iniciar(async function () {
-    conectarMenuLateral();
     ui.mostrarHoraActual();
     ui.conectarBusquedaGlobal(function (texto) {
       el.busqueda.value = texto;
