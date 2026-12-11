@@ -43,11 +43,19 @@
   }
 
   function rutaProyecto(rutaDesdeRaiz) {
-    return prefijoRaiz() + rutaDesdeRaiz.replace(/^\/+/, '');
+    return prefijoRaiz() + rutaDesdeRaiz.replace(/^\\/+/, '');
+  }
+
+  function esContextoMovil() {
+    const ruta = decodeURIComponent(window.location.pathname || '').toLowerCase();
+    return ruta.indexOf('/appmobile/') !== -1;
   }
 
   function rutaLogin() {
-    return rutaProyecto('src/pages/AppMobile/InicioSesion/InicioSesion.html');
+    if (esContextoMovil()) {
+      return rutaProyecto('src/pages/AppMobile/InicioSesion/InicioSesion.html');
+    }
+    return rutaProyecto('src/pages/WebSite/Login/login.html');
   }
 
   function rutaInicioSegunRol(perfil) {
@@ -212,19 +220,14 @@
 
   /**
    * Protege una vista verificando sesión activa y (opcionalmente) roles permitidos.
-   * Acepta un arreglo de roles (p. ej. ['supervisor', 'admin']) o un objeto:
-   * { rolesPermitidos?: string[], permitirOffline?: boolean, redirigir?: boolean }
+   * opciones: { rolesPermitidos?: string[], permitirOffline?: boolean, redirigir?: boolean }
    */
   async function exigirSesion(opciones) {
-    const entrada = Array.isArray(opciones)
-      ? { rolesPermitidos: opciones }
-      : (opciones || {});
-
     const cfg = Object.assign({
       rolesPermitidos: null,
       permitirOffline: false,
       redirigir: true
-    }, entrada);
+    }, opciones || {});
 
     let perfil = null;
     try {
@@ -264,6 +267,7 @@
     esSupervisor: esSupervisor,
     prefijoRaiz: prefijoRaiz,
     rutaProyecto: rutaProyecto,
+    esContextoMovil: esContextoMovil,
     rutaLogin: rutaLogin,
     rutaInicioSegunRol: rutaInicioSegunRol,
     cargarPerfil: cargarPerfil,

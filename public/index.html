@@ -147,7 +147,8 @@
         </section>
 
         <div class="primary-actions" id="primary-actions">
-            <a href="../src/pages/AppMobile/InicioSesion/InicioSesion.html" class="btn">Iniciar sesión</a>
+            <a href="../src/pages/WebSite/Login/login.html" class="btn">Iniciar sesión</a>
+            <a href="../src/pages/AppMobile/InicioSesion/InicioSesion.html" class="btn btn-secondary">Acceso móvil</a>
         </div>
 
         <p class="status-text" id="status-text">Verificando estado de sesión…</p>
@@ -200,7 +201,8 @@
 
                 sesionCard.hidden = true;
                 acciones.innerHTML =
-                    '<a href="../src/pages/AppMobile/InicioSesion/InicioSesion.html" class="btn">Iniciar sesión</a>';
+                    '<a href="../src/pages/WebSite/Login/login.html" class="btn">Iniciar sesión</a>' +
+                    '<a href="../src/pages/AppMobile/InicioSesion/InicioSesion.html" class="btn btn-secondary">Acceso móvil</a>';
                 estado.textContent = 'Debes iniciar sesión con tu cuenta corporativa para continuar.';
             }
 

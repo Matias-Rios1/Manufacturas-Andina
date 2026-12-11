@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MANTTO — Iniciar sesión</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="login.css" />
+    <script
+      src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"
+      defer
+    ></script>
+    <script src="../../../shared/supabase.js" defer></script>
+    <script src="../../../shared/sesion.js" defer></script>
+    <script src="../../../shared/Datos.js" defer></script>
+    <script src="login.js" defer></script>
+  </head>
+  <body>
+    <main class="login-layout">
+      <!-- Panel izquierdo: identidad de marca -->
+      <section class="brand-panel">
+        <div aria-hidden="true" class="brand-ring brand-ring--inner"></div>
+        <div aria-hidden="true" class="brand-ring brand-ring--outer"></div>
+
+        <header class="brand-header">
+          <div class="brand-logo">MANTTO</div>
+          <p class="brand-subtitle">GESTIÓN DE MANTENIMIENTO</p>
+        </header>
+
+        <div class="brand-content">
+          <div class="brand-accent" aria-hidden="true"></div>
+          <h1 class="brand-title">
+            Todo en orden.
+            <br />
+            Siempre en marcha.
+          </h1>
+          <p class="brand-description">
+            Centraliza la operación, anticipa fallas y mantén tu planta produciendo sin
+            interrupciones.
+          </p>
+
+          <div class="benefits-list">
+            <div class="benefit-card">
+              <div class="benefit-icon">
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path d="M4 4h6v6H4V4Zm10 0h6v6h-6V4ZM4 14h6v6H4v-6Z" />
+                  <path
+                    d="M14 14h2v2h-2v-2Zm4 0h2v3h-2v-3Zm-4 4h3v2h-3v-2Zm5 1h1v1h-1v-1Z"
+                  />
+                </svg>
+              </div>
+              <div>
+                <h2 class="benefit-title">Trazabilidad QR</h2>
+                <p class="benefit-description">Activos identificados al instante</p>
+              </div>
+            </div>
+
+            <div class="benefit-card">
+              <div class="benefit-icon">
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path
+                    d="M9 5H6.8A1.8 1.8 0 0 0 5 6.8v12.4A1.8 1.8 0 0 0 6.8 21h10.4a1.8 1.8 0 0 0 1.8-1.8V6.8A1.8 1.8 0 0 0 17.2 5H15"
+                  />
+                  <path
+                    d="M9 3.8A.8.8 0 0 1 9.8 3h4.4a.8.8 0 0 1 .8.8v2.4a.8.8 0 0 1-.8.8H9.8a.8.8 0 0 1-.8-.8V3.8ZM9 12h6m-6 4h4"
+                  />
+                </svg>
+              </div>
+              <div>
+                <h2 class="benefit-title">Órdenes de trabajo</h2>
+                <p class="benefit-description">Planificación clara y eficiente</p>
+              </div>
+            </div>
+
+            <div class="benefit-card">
+              <div class="benefit-icon">
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path d="M4 20V10m6 10V4m5 16v-7m5 7V7" />
+                  <path d="M3 20.5h18" />
+                </svg>
+              </div>
+              <div>
+                <h2 class="benefit-title">Reportes analíticos</h2>
+                <p class="benefit-description">Decisiones basadas en datos</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <footer class="brand-footer">
+          <span class="brand-footer-line" aria-hidden="true"></span>
+          Manufacturas Andina S.A. · Planta Norte
+        </footer>
+      </section>
+
+      <!-- Panel derecho: formulario de acceso -->
+      <section class="auth-panel">
+        <div class="auth-card">
+          <div class="auth-header">
+            <p class="auth-kicker">PORTAL CORPORATIVO</p>
+            <h2 class="auth-title">Iniciar sesión</h2>
+            <p class="auth-subtitle">Ingresa con tu cuenta corporativa</p>
+          </div>
+
+          <form id="login-form" class="login-form" novalidate>
+            <div class="form-field">
+              <label for="email" class="form-label">Correo corporativo</label>
+              <input
+                id="email"
+                name="email"
+                type="email"
+                autocomplete="email"
+                placeholder="nombre@empresa.com"
+                class="form-input"
+                required
+              />
+            </div>
+
+            <div class="form-field">
+              <label for="password" class="form-label">Contraseña</label>
+              <div class="password-wrapper">
+                <input
+                  id="password"
+                  name="password"
+                  type="password"
+                  autocomplete="current-password"
+                  placeholder="Ingresa tu contraseña"
+                  class="form-input form-input--password"
+                  required
+                />
+                <button
+                  type="button"
+                  id="toggle-password"
+                  class="toggle-password"
+                  aria-label="Mostrar contraseña"
+                  aria-pressed="false"
+                >
+                  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <path
+                      d="M2.5 12s3.4-5.5 9.5-5.5 9.5 5.5 9.5 5.5-3.4 5.5-9.5 5.5S2.5 12 2.5 12Z"
+                    />
+                    <circle cx="12" cy="12" r="2.5" />
+                    <path id="eye-slash" d="m4 4 16 16" hidden />
+                  </svg>
+                </button>
+              </div>
+
+              <div class="forgot-wrapper">
+                <a href="#recuperar" id="forgot-password" class="forgot-link">
+                  ¿Olvidaste tu contraseña?
+                </a>
+              </div>
+            </div>
+
+            <p id="form-feedback" class="form-feedback" role="alert" hidden></p>
+
+            <button type="submit" id="btn-submit" class="btn-submit">
+              <span id="btn-submit-label">Ingresar</span>
+              <svg class="btn-submit-arrow" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M5 12h14m-5-5 5 5-5 5" />
+              </svg>
+            </button>
+          </form>
+
+          <div class="auth-footer">
+            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <rect x="5" y="10" width="14" height="11" rx="2" />
+              <path d="M8.5 10V7.5a3.5 3.5 0 1 1 7 0V10M12 14v3" />
+            </svg>
+            <span>Acceso seguro de tu organización</span>
+          </div>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

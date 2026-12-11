@@ -73,7 +73,7 @@
     if (window.mantto && window.mantto.sesion && typeof window.mantto.sesion.rutaLogin === 'function') {
       return window.mantto.sesion.rutaLogin();
     }
-    return '../../AppMobile/InicioSesion/InicioSesion.html';
+    return '../Login/login.html';
   }
 
   function construirMenu() {

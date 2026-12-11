@@ -1,0 +1,491 @@
+/* login.css — Estilos de la pantalla de inicio de sesión web de MANTTO */
+
+:root {
+  --color-primary-dark: #142c32;
+  --color-primary-hover: #1d3a40;
+  --color-primary-surface: #294349;
+  --color-accent-lime: #d5f66a;
+  --color-bg-page: #f3f5f2;
+  --color-white: #ffffff;
+  --color-input-bg: #fbfcfa;
+  --color-border-card: #dce3dd;
+  --color-border-input: #ced8d2;
+  --color-border-focus: #526b66;
+  --color-border-divider: #e8ece8;
+  --color-text-label: #2a403f;
+  --color-text-link: #405a56;
+  --color-text-kicker: #667b77;
+  --color-text-muted: #6c7d79;
+  --color-text-icon: #71837f;
+  --color-text-footer: #788a86;
+  --color-text-lock: #647873;
+  --color-text-placeholder: #9aa8a4;
+  --color-text-on-dark-soft: #d5deda;
+  --color-text-on-dark-muted: #becbc8;
+  --color-text-on-dark-subtle: #93a8a4;
+  --color-line-on-dark: #647c78;
+  --color-danger-bg: #fce8df;
+  --color-danger-text: #9a351e;
+  --color-info-bg: #e0eff3;
+  --color-info-text: #215e73;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  min-width: 320px;
+  font-family: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  background-color: var(--color-bg-page);
+  color: var(--color-primary-dark);
+}
+
+:where(a, button, input, select, textarea, summary, [role="button"], [role="tab"]):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+/* -------------------- Layout principal -------------------- */
+
+.login-layout {
+  min-height: 100vh;
+  background-color: var(--color-bg-page);
+  color: var(--color-primary-dark);
+}
+
+/* -------------------- Panel izquierdo (Marca) -------------------- */
+
+.brand-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 460px;
+  overflow: hidden;
+  background-color: var(--color-primary-dark);
+  padding: 40px 32px;
+  color: var(--color-white);
+}
+
+.brand-ring {
+  position: absolute;
+  border-radius: 9999px;
+  pointer-events: none;
+}
+
+.brand-ring--inner {
+  right: -80px;
+  top: -120px;
+  width: 430px;
+  height: 430px;
+  border: 1px solid rgba(213, 246, 106, 0.06);
+}
+
+.brand-ring--outer {
+  right: -180px;
+  top: -20px;
+  width: 510px;
+  height: 510px;
+  border: 1px solid rgba(213, 246, 106, 0.04);
+}
+
+.brand-header {
+  position: relative;
+}
+
+.brand-logo {
+  font-size: 25px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  color: var(--color-accent-lime);
+}
+
+.brand-subtitle {
+  margin-top: 6px;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.21em;
+  color: var(--color-text-on-dark-muted);
+}
+
+.brand-content {
+  position: relative;
+  margin: auto 0;
+  max-width: 470px;
+  padding: 56px 0;
+}
+
+.brand-accent {
+  width: 48px;
+  height: 3px;
+  margin-bottom: 28px;
+  background-color: var(--color-accent-lime);
+}
+
+.brand-title {
+  max-width: 450px;
+  font-size: 36px;
+  line-height: 1.16;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  color: var(--color-white);
+}
+
+.brand-description {
+  margin-top: 20px;
+  max-width: 420px;
+  font-size: 15px;
+  line-height: 24px;
+  color: var(--color-text-on-dark-soft);
+}
+
+.benefits-list {
+  margin-top: 40px;
+  display: grid;
+  gap: 12px;
+}
+
+.benefit-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 72px;
+  padding: 0 20px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.04);
+  background-color: var(--color-primary-surface);
+}
+
+.benefit-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 6px;
+  background-color: rgba(20, 44, 50, 0.45);
+}
+
+.benefit-icon svg {
+  width: 21px;
+  height: 21px;
+  stroke: var(--color-accent-lime);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.benefit-title {
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--color-white);
+}
+
+.benefit-description {
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--color-text-on-dark-muted);
+}
+
+.brand-footer {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 11px;
+  color: var(--color-text-on-dark-subtle);
+}
+
+.brand-footer-line {
+  display: inline-block;
+  width: 24px;
+  height: 1px;
+  background-color: var(--color-line-on-dark);
+}
+
+/* -------------------- Panel derecho (Formulario) -------------------- */
+
+.auth-panel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 600px;
+  padding: 56px 20px;
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 440px;
+  padding: 40px 32px;
+  border-radius: 16px;
+  border: 1px solid var(--color-border-card);
+  background-color: var(--color-white);
+  box-shadow: 0 10px 34px rgba(20, 44, 50, 0.055);
+}
+
+.auth-header {
+  margin-bottom: 32px;
+}
+
+.auth-kicker {
+  margin-bottom: 12px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  color: var(--color-text-kicker);
+}
+
+.auth-title {
+  font-size: 28px;
+  line-height: 1.25;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  color: var(--color-primary-dark);
+}
+
+.auth-subtitle {
+  margin-top: 8px;
+  font-size: 14px;
+  color: var(--color-text-muted);
+}
+
+.login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.form-label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-label);
+}
+
+.form-input {
+  width: 100%;
+  height: 50px;
+  padding: 0 16px;
+  border: 1px solid var(--color-border-input);
+  border-radius: 8px;
+  background-color: var(--color-input-bg);
+  font-family: inherit;
+  font-size: 14px;
+  color: var(--color-primary-dark);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.form-input::placeholder {
+  color: var(--color-text-placeholder);
+}
+
+.form-input:focus {
+  border-color: var(--color-border-focus);
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(213, 246, 106, 0.5);
+}
+
+.form-input--password {
+  padding-right: 48px;
+}
+
+.password-wrapper {
+  position: relative;
+}
+
+.toggle-password {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  border: none;
+  background: transparent;
+  color: var(--color-text-icon);
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+
+.toggle-password:hover {
+  color: var(--color-primary-dark);
+}
+
+.toggle-password svg {
+  width: 19px;
+  height: 19px;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.forgot-wrapper {
+  margin-top: 12px;
+  text-align: right;
+}
+
+.forgot-link {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-link);
+  text-decoration: none;
+  text-underline-offset: 4px;
+  transition: color 0.15s ease;
+}
+
+.forgot-link:hover {
+  color: var(--color-primary-dark);
+  text-decoration: underline;
+}
+
+.form-feedback {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background-color: var(--color-danger-bg);
+  color: var(--color-danger-text);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.form-feedback.is-info {
+  background-color: var(--color-info-bg);
+  color: var(--color-info-text);
+}
+
+.btn-submit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  height: 52px;
+  margin-top: 4px;
+  border: none;
+  border-radius: 8px;
+  background-color: var(--color-primary-dark);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-white);
+  cursor: pointer;
+  transition: background-color 0.15s ease, opacity 0.15s ease;
+}
+
+.btn-submit:hover:not(:disabled) {
+  background-color: var(--color-primary-hover);
+}
+
+.btn-submit:focus-visible {
+  outline-color: var(--color-primary-dark);
+}
+
+.btn-submit:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+.btn-submit-arrow {
+  width: 18px;
+  height: 18px;
+  stroke: var(--color-accent-lime);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 0.15s ease;
+}
+
+.btn-submit:hover:not(:disabled) .btn-submit-arrow {
+  transform: translateX(4px);
+}
+
+.auth-footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 32px;
+  padding-top: 24px;
+  border-top: 1px solid var(--color-border-divider);
+  font-size: 11px;
+  color: var(--color-text-footer);
+}
+
+.auth-footer svg {
+  width: 15px;
+  height: 15px;
+  stroke: var(--color-text-lock);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* -------------------- Responsive -------------------- */
+
+@media (min-width: 640px) {
+  .brand-panel {
+    padding-left: 56px;
+    padding-right: 56px;
+  }
+
+  .auth-panel {
+    padding-left: 40px;
+    padding-right: 40px;
+  }
+
+  .auth-card {
+    padding: 44px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .login-layout {
+    display: grid;
+    grid-template-columns: 45% 55%;
+  }
+
+  .brand-panel {
+    min-height: 100vh;
+    padding: 58px clamp(56px, 6vw, 96px);
+  }
+
+  .brand-content {
+    padding: 32px 0;
+  }
+
+  .brand-title {
+    font-size: 38px;
+  }
+
+  .auth-panel {
+    min-height: 100vh;
+  }
+}
+
+/* -------------------- Accesibilidad: movimiento reducido -------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
