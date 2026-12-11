@@ -5,6 +5,8 @@
 (function () {
   'use strict';
 
+  let plantaIdCache = null;
+
   function db() {
     return window.mantto && window.mantto.db;
   }
@@ -40,12 +42,60 @@
     return mensaje;
   }
 
+  async function obtenerPlantaId(preferido) {
+    if (preferido) return preferido;
+    if (plantaIdCache) return plantaIdCache;
+
+    const perfil = window.mantto.perfilActual || (sesionApi() && sesionApi().perfilCacheado());
+    if (perfil && perfil.planta_id) {
+      plantaIdCache = perfil.planta_id;
+      return plantaIdCache;
+    }
+
+    let uid = perfil && perfil.id;
+    if (!uid) {
+      const authRes = await db().auth.getUser();
+      uid = authRes && authRes.data && authRes.data.user && authRes.data.user.id;
+    }
+
+    if (uid) {
+      const { data: usuario } = await db()
+        .from('usuarios')
+        .select('planta_id')
+        .eq('id', uid)
+        .maybeSingle();
+
+      if (usuario && usuario.planta_id) {
+        plantaIdCache = usuario.planta_id;
+        return plantaIdCache;
+      }
+    }
+
+    const { data: planta, error: errPlanta } = await db()
+      .from('plantas')
+      .select('id')
+      .order('creado_en', { ascending: true })
+      .limit(1)
+      .maybeSingle();
+
+    if (errPlanta) throw errPlanta;
+
+    if (planta && planta.id) {
+      plantaIdCache = planta.id;
+      return plantaIdCache;
+    }
+
+    throw new Error('No se encontró ninguna planta registrada en el sistema.');
+  }
+
   // ---------- Sesión (delegada a sesion.js para mantener compatibilidad) ----------
   async function iniciarSesion(correo, clave) {
+    plantaIdCache = null;
     return sesionApi().iniciarSesion(correo, clave);
   }
 
   async function cerrarSesion() {
+    plantaIdCache = null;
     return sesionApi().cerrarSesion();
   }
 
@@ -63,7 +113,7 @@
     let q = db()
       .from('equipos')
       .select(
-        'id, identificador, codigo_qr, nombre, descripcion, ubicacion, area, ' +
+        'id, planta_id, identificador, codigo_qr, nombre, descripcion, ubicacion, area, ' +
         'marca, modelo, criticidad, estado, fecha_instalacion, qr_impreso_en, ' +
         'creado_en, actualizado_en, actualizado_por, ' +
         'editor:actualizado_por(id, nombre)'
@@ -96,7 +146,7 @@
     const { data, error } = await db()
       .from('equipos')
       .select(
-        'id, identificador, codigo_qr, nombre, descripcion, ubicacion, area, ' +
+        'id, planta_id, identificador, codigo_qr, nombre, descripcion, ubicacion, area, ' +
         'marca, modelo, criticidad, estado, fecha_instalacion, qr_impreso_en, ' +
         'creado_en, actualizado_en, actualizado_por, editor:actualizado_por(id, nombre)'
       )
@@ -117,7 +167,7 @@
     const { data, error } = await db()
       .from('equipos')
       .select(
-        'id, identificador, codigo_qr, nombre, descripcion, ubicacion, area, ' +
+        'id, planta_id, identificador, codigo_qr, nombre, descripcion, ubicacion, area, ' +
         'marca, modelo, criticidad, estado, fecha_instalacion, actualizado_en'
       )
       .or('identificador.eq.' + identificador + ',codigo_qr.eq.' + codigoQr)
@@ -153,8 +203,10 @@
   }
 
   async function crearEquipo(datos) {
+    const plantaId = await obtenerPlantaId(datos.planta_id);
     const identificador = String(datos.identificador || '').trim().toUpperCase();
     const payload = {
+      planta_id: plantaId,
       identificador: identificador,
       codigo_qr: 'MANTTO:' + identificador,
       nombre: String(datos.nombre || '').trim(),
@@ -172,7 +224,7 @@
       .from('equipos')
       .insert(payload)
       .select(
-        'id, identificador, codigo_qr, nombre, descripcion, ubicacion, area, ' +
+        'id, planta_id, identificador, codigo_qr, nombre, descripcion, ubicacion, area, ' +
         'marca, modelo, criticidad, estado, fecha_instalacion, qr_impreso_en, ' +
         'creado_en, actualizado_en, actualizado_por, editor:actualizado_por(id, nombre)'
       )
@@ -205,7 +257,7 @@
       .update(payload)
       .eq('id', id)
       .select(
-        'id, identificador, codigo_qr, nombre, descripcion, ubicacion, area, ' +
+        'id, planta_id, identificador, codigo_qr, nombre, descripcion, ubicacion, area, ' +
         'marca, modelo, criticidad, estado, fecha_instalacion, qr_impreso_en, ' +
         'creado_en, actualizado_en, actualizado_por, editor:actualizado_por(id, nombre)'
       )
@@ -216,27 +268,27 @@
   }
 
   async function crearEquiposLote(lista) {
+    const plantaId = await obtenerPlantaId();
     const filas = (lista || []).map(function (item) {
       const identificador = String(item.identificador || '').trim().toUpperCase();
       return {
+        planta_id: item.planta_id || plantaId,
         identificador: identificador,
         codigo_qr: 'MANTTO:' + identificador,
         nombre: String(item.nombre || '').trim(),
-        descripcion: item.descripcion ? String(item.descripcion).trim() : null,
         ubicacion: item.ubicacion ? String(item.ubicacion).trim() : null,
         area: item.area ? String(item.area).trim() : (item.ubicacion ? String(item.ubicacion).trim() : null),
         marca: item.marca ? String(item.marca).trim() : null,
         modelo: item.modelo ? String(item.modelo).trim() : null,
         criticidad: String(item.criticidad || 'media').toLowerCase(),
-        estado: item.estado || 'operativo',
-        fecha_instalacion: item.fecha_instalacion || null
+        estado: item.estado || 'operativo'
       };
     });
 
     const { data, error } = await db()
       .from('equipos')
       .insert(filas)
-      .select('id, identificador, codigo_qr, nombre, ubicacion, area, marca, modelo, criticidad, estado, actualizado_en');
+      .select('id, planta_id, identificador, codigo_qr, nombre, ubicacion, area, marca, modelo, criticidad, estado, actualizado_en');
 
     if (error) throw error;
     return data || [];
@@ -305,7 +357,7 @@
       .select(
         'id, equipo_id, reportado_por_id, tipo_falla, descripcion, foto_path, estado, reportado_en, creado_en, ' +
         'equipos(id, identificador, nombre, ubicacion, estado), ' +
-        'reportado_por:reportado_por_id(id, nombre)'
+        'reportado_por:usuarios!reportado_por_id(id, nombre)'
       )
       .order('reportado_en', { ascending: false });
 
@@ -379,11 +431,10 @@
     let q = db()
       .from('ordenes_trabajo')
       .select(
-        'id, numero, equipo_id, aviso_id, tecnico_id, creado_por_id, titulo, descripcion, ' +
+        'id, planta_id, numero, equipo_id, aviso_id, tecnico_id, creado_por_id, titulo, descripcion, ' +
         'tipo, especialidad_requerida, prioridad, riesgo_seguridad, estado, fecha_limite, creada_en, completada_en, ' +
         'equipos(id, identificador, nombre, ubicacion, estado), ' +
-        'creado_por:creado_por_id(id, nombre), ' +
-        'orden_tecnicos(tecnico_id, asignado_en, usuarios:tecnico_id(id, nombre, correo))'
+        'orden_tecnicos(tecnico_id, asignado_en, usuarios!tecnico_id(id, nombre, correo))'
       )
       .order('creada_en', { ascending: false });
 
@@ -407,12 +458,11 @@
     const { data, error } = await db()
       .from('ordenes_trabajo')
       .select(
-        'id, numero, equipo_id, aviso_id, tecnico_id, creado_por_id, titulo, descripcion, ' +
+        'id, planta_id, numero, equipo_id, aviso_id, tecnico_id, creado_por_id, titulo, descripcion, ' +
         'tipo, especialidad_requerida, prioridad, riesgo_seguridad, estado, fecha_limite, creada_en, completada_en, ' +
         'equipos(id, identificador, codigo_qr, nombre, ubicacion, marca, modelo, criticidad, estado), ' +
-        'creado_por:creado_por_id(id, nombre), ' +
-        'avisos(id, tipo_falla, descripcion, foto_path, reportado_en, reportado_por:reportado_por_id(nombre)), ' +
-        'orden_tecnicos(tecnico_id, asignado_en, usuarios:tecnico_id(id, nombre, correo))'
+        'avisos(id, tipo_falla, descripcion, foto_path, reportado_en, reportado_por:usuarios!reportado_por_id(nombre)), ' +
+        'orden_tecnicos(tecnico_id, asignado_en, usuarios!tecnico_id(id, nombre, correo))'
       )
       .eq('id', id)
       .maybeSingle();
@@ -438,14 +488,39 @@
     });
   }
 
+  async function siguienteNumeroOrden() {
+    const anio = new Date().getFullYear();
+    const prefijo = 'OT-' + anio + '-';
+
+    const { data, error } = await db()
+      .from('ordenes_trabajo')
+      .select('numero')
+      .like('numero', prefijo + '%');
+
+    if (error) throw error;
+
+    let maximo = 0;
+    (data || []).forEach(function (fila) {
+      const match = String(fila.numero || '').match(/(\d+)$/);
+      if (match) {
+        const valor = parseInt(match[1], 10);
+        if (valor > maximo) maximo = valor;
+      }
+    });
+
+    return prefijo + String(maximo + 1).padStart(4, '0');
+  }
+
   async function crearOrden(datos) {
+    const plantaId = await obtenerPlantaId(datos.planta_id);
     const tecnicosIds = Array.isArray(datos.tecnicosIds) ? datos.tecnicosIds.filter(Boolean) : [];
     const perfil = window.mantto.perfilActual || (sesionApi() && sesionApi().perfilCacheado());
 
-    const payload = {
+    const basePayload = {
+      planta_id: plantaId,
       equipo_id: datos.equipo_id,
       aviso_id: datos.aviso_id || null,
-      creado_por_id: datos.creado_por_id || (perfil && perfil.id) || null,
+      creado_por_id: datos.creado_por_id || datos.creada_por_id || (perfil && perfil.id) || null,
       titulo: String(datos.titulo || '').trim(),
       descripcion: datos.descripcion ? String(datos.descripcion).trim() : null,
       tipo: datos.tipo || 'correctiva',
@@ -456,13 +531,32 @@
       fecha_limite: datos.fecha_limite || null
     };
 
-    const { data: ordenCreada, error: errOrden } = await db()
-      .from('ordenes_trabajo')
-      .insert(payload)
-      .select('id')
-      .single();
+    let ordenCreada = null;
+    let ultimoError = null;
 
-    if (errOrden) throw errOrden;
+    for (let intento = 0; intento < 3; intento += 1) {
+      const numero = datos.numero
+        ? String(datos.numero).trim().toUpperCase()
+        : await siguienteNumeroOrden();
+
+      const { data, error } = await db()
+        .from('ordenes_trabajo')
+        .insert(Object.assign({ numero: numero }, basePayload))
+        .select('id')
+        .single();
+
+      if (!error) {
+        ordenCreada = data;
+        break;
+      }
+
+      ultimoError = error;
+      if (datos.numero || String(error.code || '') !== '23505') {
+        throw error;
+      }
+    }
+
+    if (!ordenCreada) throw ultimoError;
 
     if (tecnicosIds.length > 0) {
       await asignarTecnicosOrden(ordenCreada.id, tecnicosIds);
@@ -637,7 +731,7 @@
   async function listarUsuarios() {
     const { data, error } = await db()
       .from('usuarios')
-      .select('id, nombre, correo, rol, activo, usuario_especialidades(especialidades(id, nombre, etiqueta))')
+      .select('id, planta_id, nombre, correo, rol, activo, usuario_especialidades(especialidades(id, nombre, etiqueta))')
       .order('nombre', { ascending: true });
     if (error) throw error;
     return data || [];
@@ -676,6 +770,7 @@
   window.mantto = window.mantto || {};
   window.mantto.datos = {
     traducirError: traducirError,
+    obtenerPlantaId: obtenerPlantaId,
     iniciarSesion: iniciarSesion,
     cerrarSesion: cerrarSesion,
     exigirSesion: exigirSesion,
