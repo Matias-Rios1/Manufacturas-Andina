@@ -92,6 +92,9 @@
   }
 
   function mensajeError(error) {
+    if (window.mantto && window.mantto.datos && typeof window.mantto.datos.traducirError === 'function') {
+      return window.mantto.datos.traducirError(error);
+    }
     if (error && error.code === '23505') return 'Ya existe un registro con ese identificador o código.';
     if (error && error.code === '42501') return 'No tienes permiso para realizar esta acción.';
     return (error && error.message) || String(error);

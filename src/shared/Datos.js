@@ -222,12 +222,14 @@
         identificador: identificador,
         codigo_qr: 'MANTTO:' + identificador,
         nombre: String(item.nombre || '').trim(),
+        descripcion: item.descripcion ? String(item.descripcion).trim() : null,
         ubicacion: item.ubicacion ? String(item.ubicacion).trim() : null,
         area: item.area ? String(item.area).trim() : (item.ubicacion ? String(item.ubicacion).trim() : null),
         marca: item.marca ? String(item.marca).trim() : null,
         modelo: item.modelo ? String(item.modelo).trim() : null,
         criticidad: String(item.criticidad || 'media').toLowerCase(),
-        estado: item.estado || 'operativo'
+        estado: item.estado || 'operativo',
+        fecha_instalacion: item.fecha_instalacion || null
       };
     });
 

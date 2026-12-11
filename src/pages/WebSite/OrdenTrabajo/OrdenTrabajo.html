@@ -4,6 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Historial de Órdenes de Trabajo - MANTTO</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="OrdenTrabajo.css">
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
@@ -128,7 +131,7 @@
     <dialog id="dlg-orden" class="mt-dialogo" aria-labelledby="dlg-orden-titulo">
         <form id="form-orden" novalidate>
             <h3 id="dlg-orden-titulo">Nueva orden de trabajo</h3>
-            <p class="mt-ayuda">La orden puede nacer de un aviso o crearse directamente. Los técnicos disponibles dependen de la especialidad.</p>
+            <p class="mt-ayuda">La orden puede nacer de un aviso pendiente o crearse directamente. Solo se muestran técnicos con la especialidad requerida.</p>
 
             <label for="o-aviso">Aviso de origen (opcional)</label>
             <select id="o-aviso"><option value="">Sin aviso: orden directa</option></select>
@@ -171,7 +174,10 @@
                 </div>
             </div>
 
-            <div class="mt-checks"><label><input type="checkbox" id="o-riesgo"> Riesgo de seguridad (fuerza prioridad alta)</label></div>
+            <div class="mt-checks">
+                <label><input type="checkbox" id="o-riesgo"> Riesgo de seguridad (fuerza prioridad alta)</label>
+            </div>
+            <p class="mt-ayuda" id="o-prioridad-nota" hidden></p>
 
             <label>Técnicos a asignar</label>
             <div class="mt-checks" id="o-tecnicos"></div>

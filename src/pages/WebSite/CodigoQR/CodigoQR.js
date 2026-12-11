@@ -1,11 +1,11 @@
 /**
  * CodigoQR.js
- * Página «Códigos QR» conectada a Supabase.
+ * Página «Códigos QR» conectada a Supabase (HU-9.1 · CA-9.1-3, CA-9.1-4, CA-9.1-5).
  *
- * - Etiquetas: un código QR real por equipo (equipos.codigo_qr), con filtros, paginación y vista previa
- *   (también con ?buscar=EQ-004 desde Equipos).
- * - Descargar / Imprimir: abre el cuadro de impresión con las etiquetas elegidas (A6 o A4);
- *   allí se puede escoger «Guardar como PDF». Al terminar, se ofrece marcarlas como impresas.
+ * - Genera un código QR real (ISO/IEC 18004, modo byte, nivel M, zona silenciosa de 4 módulos)
+ *   para cada equipo registrado en Supabase, sin dependencias externas.
+ * - Soporta filtros por ubicación y estado de impresión, selección por lotes, búsqueda (?buscar=)
+ *   y exportación/impresión en formatos A6 y A4 (4 etiquetas por hoja).
  */
 (function () {
   'use strict';
@@ -15,38 +15,9 @@
   const esc = ui.esc;
   const normalizar = ui.normalizar;
 
-  // Navegación del menú lateral: marca la sección activa y navega entre páginas.
-  const RUTAS = {
-    'dashboard': '../Dashboard/Dashboard.html',
-    'equipos': '../Equipos/Equipos.html',
-    'ordenes de trabajo': '../OrdenTrabajo/OrdenTrabajo.html',
-    'inventario': '../Inventario/Inventario.html',
-    'codigos qr': '../CodigoQR/CodigoQR.html',
-    'reportes': '../ReportesAnaliticos/ReportesAnaliticos.html',
-    'configuracion': '../ConfUsers/ConfUsers.html',
-    'centro de ayuda': '../CentroAyuda/CentroAyuda.html'
-  };
-
-  function conectarMenuLateral() {
-    document.querySelectorAll('.nav-item').forEach(function (enlace) {
-      const seccion = ui.normalizar(enlace.textContent.replace(/[^\p{L}\s]/gu, ''));
-      if (seccion === 'codigos qr') {
-        enlace.classList.add('active');
-        enlace.setAttribute('aria-current', 'page');
-      }
-      enlace.addEventListener('click', function (evento) {
-        evento.preventDefault();
-        if (RUTAS[seccion] && seccion !== 'codigos qr') window.location.href = RUTAS[seccion];
-      });
-    });
-  }
-
   /* --------------------------- Generador de códigos QR --------------------------- */
-  // Codificador QR propio (modo byte, corrección de errores M, versiones 1 a 6).
-  // No depende de librerías externas, por lo que funciona también sin conexión.
-  // Devuelve una matriz de booleanos (true = módulo oscuro) o null si el texto es demasiado largo.
 
-  // Por versión: [bloques, datos por bloque, códigos de corrección por bloque].
+  // Por versión: [bloques, bytes de datos por bloque, bytes de corrección por bloque].
   const QR_BLOQUES = {
     1: [1, 16, 10],
     2: [1, 28, 16],
@@ -55,12 +26,19 @@
     5: [2, 43, 24],
     6: [4, 27, 16]
   };
-  const QR_ALINEACION = { 1: [], 2: [6, 18], 3: [6, 22], 4: [6, 26], 5: [6, 30], 6: [6, 34] };
+  const QR_ALINEACION = {
+    1: [],
+    2: [6, 18],
+    3: [6, 22],
+    4: [6, 26],
+    5: [6, 30],
+    6: [6, 34]
+  };
 
-  // Aritmética de Galois GF(256) con el polinomio 0x11D.
+  // Aritmética de Galois GF(256) con polinomio primitivo 0x11D.
   const GF_EXP = new Array(512);
   const GF_LOG = new Array(256);
-  (function () {
+  (function inicializarGalois() {
     let x = 1;
     for (let i = 0; i < 255; i += 1) {
       GF_EXP[i] = x;
@@ -103,7 +81,6 @@
   function crearMatrizQR(texto) {
     const bytes = Array.from(new TextEncoder().encode(texto));
 
-    // Versión más pequeña que contiene el texto (4 bits de modo + 8 de largo = 2 bytes de cabecera).
     let version = 0;
     for (let v = 1; v <= 6; v += 1) {
       const info = QR_BLOQUES[v];
@@ -112,28 +89,26 @@
         break;
       }
     }
-    if (!version) {
-      return null;
-    }
+    if (!version) return null;
+
     const bloques = QR_BLOQUES[version][0];
     const datosPorBloque = QR_BLOQUES[version][1];
     const ecPorBloque = QR_BLOQUES[version][2];
     const totalDatos = bloques * datosPorBloque;
 
-    // 1. Bits de datos: modo byte (0100), largo, contenido, terminador y relleno.
+    // 1. Codificación en bits: modo byte (0100), longitud, datos, terminador y relleno.
     const bits = [];
-    function agregar(valor, largo) {
+    function agregarBits(valor, largo) {
       for (let i = largo - 1; i >= 0; i -= 1) {
         bits.push((valor >>> i) & 1);
       }
     }
-    agregar(4, 4);
-    agregar(bytes.length, 8);
-    bytes.forEach(function (byte) { agregar(byte, 8); });
-    agregar(0, Math.min(4, totalDatos * 8 - bits.length));
-    while (bits.length % 8 !== 0) {
-      bits.push(0);
-    }
+    agregarBits(4, 4);
+    agregarBits(bytes.length, 8);
+    bytes.forEach(function (byte) { agregarBits(byte, 8); });
+    agregarBits(0, Math.min(4, totalDatos * 8 - bits.length));
+    while (bits.length % 8 !== 0) bits.push(0);
+
     const codigos = [];
     for (let i = 0; i < bits.length; i += 8) {
       let byte = 0;
@@ -146,7 +121,7 @@
       codigos.push(relleno);
     }
 
-    // 2. Bloques con corrección de errores, entrelazados.
+    // 2. Bloques Reed-Solomon entrelazados.
     const bloquesDatos = [];
     const bloquesEc = [];
     for (let b = 0; b < bloques; b += 1) {
@@ -162,7 +137,7 @@
       bloquesEc.forEach(function (bloque) { mensaje.push(bloque[i]); });
     }
 
-    // 3. Matriz con los patrones fijos.
+    // 3. Patrones funcionales fijos.
     const tamano = 17 + 4 * version;
     const modulos = [];
     const fijo = [];
@@ -193,15 +168,14 @@
     dibujarBuscador(3, 3);
     dibujarBuscador(tamano - 4, 3);
     dibujarBuscador(3, tamano - 4);
+
     const posiciones = QR_ALINEACION[version];
     posiciones.forEach(function (py, i) {
       posiciones.forEach(function (px, j) {
         const enEsquina = (i === 0 && j === 0) ||
           (i === 0 && j === posiciones.length - 1) ||
           (i === posiciones.length - 1 && j === 0);
-        if (enEsquina) {
-          return;
-        }
+        if (enEsquina) return;
         for (let dy = -2; dy <= 2; dy += 1) {
           for (let dx = -2; dx <= 2; dx += 1) {
             fijar(px + dx, py + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1);
@@ -210,32 +184,29 @@
       });
     });
 
-    // Información de formato (nivel M = 00 y máscara).
     function dibujarFormato(mascara) {
-      const datosFormato = mascara; // nivel M: bits 00
+      const datosFormato = mascara; // Nivel M: 00
       let resto = datosFormato;
       for (let i = 0; i < 10; i += 1) {
         resto = (resto << 1) ^ ((resto >>> 9) * 0x537);
       }
       const formato = ((datosFormato << 10) | resto) ^ 0x5412;
       function bit(i) { return ((formato >>> i) & 1) !== 0; }
-      for (let i = 0; i <= 5; i += 1) { fijar(8, i, bit(i)); }
+      for (let i = 0; i <= 5; i += 1) fijar(8, i, bit(i));
       fijar(8, 7, bit(6));
       fijar(8, 8, bit(7));
       fijar(7, 8, bit(8));
-      for (let i = 9; i < 15; i += 1) { fijar(14 - i, 8, bit(i)); }
-      for (let i = 0; i < 8; i += 1) { fijar(tamano - 1 - i, 8, bit(i)); }
-      for (let i = 8; i < 15; i += 1) { fijar(8, tamano - 15 + i, bit(i)); }
+      for (let i = 9; i < 15; i += 1) fijar(14 - i, 8, bit(i));
+      for (let i = 0; i < 8; i += 1) fijar(tamano - 1 - i, 8, bit(i));
+      for (let i = 8; i < 15; i += 1) fijar(8, tamano - 15 + i, bit(i));
       fijar(8, tamano - 8, true);
     }
     dibujarFormato(0);
 
-    // 4. Colocación de los datos en zigzag.
+    // 4. Colocación de datos en zigzag.
     let indice = 0;
     for (let derecha = tamano - 1; derecha >= 1; derecha -= 2) {
-      if (derecha === 6) {
-        derecha = 5;
-      }
+      if (derecha === 6) derecha = 5;
       for (let vertical = 0; vertical < tamano; vertical += 1) {
         for (let j = 0; j < 2; j += 1) {
           const x = derecha - j;
@@ -249,7 +220,7 @@
       }
     }
 
-    // 5. Máscara con menor penalización.
+    // 5. Selección de máscara óptima.
     function invierte(mascara, x, y) {
       switch (mascara) {
         case 0: return (x + y) % 2 === 0;
@@ -278,35 +249,40 @@
         for (let i = 1; i < tamano; i += 1) {
           if (valor(i) === valor(i - 1)) {
             racha += 1;
-            if (racha === 5) { total += 3; } else if (racha > 5) { total += 1; }
+            if (racha === 5) total += 3;
+            else if (racha > 5) total += 1;
           } else {
             racha = 1;
           }
         }
-        // Patrón parecido a un buscador (1:1:3:1:1) con cuatro módulos claros a un lado.
         const patron = [true, false, true, true, true, false, true];
         for (let i = 0; i + 7 <= tamano; i += 1) {
           if (patron.every(function (p, k) { return valor(i + k) === p; })) {
             const claroAntes = i >= 4 && [1, 2, 3, 4].every(function (k) { return !valor(i - k); });
             const claroDespues = i + 11 <= tamano && [7, 8, 9, 10].every(function (k) { return !valor(i + k); });
-            if (claroAntes || claroDespues) { total += 40; }
+            if (claroAntes || claroDespues) total += 40;
           }
         }
       }
-      for (let y = 0; y < tamano; y += 1) { evaluarLinea(function (i) { return modulos[y][i]; }); }
-      for (let x = 0; x < tamano; x += 1) { evaluarLinea(function (i) { return modulos[i][x]; }); }
+      for (let y = 0; y < tamano; y += 1) evaluarLinea(function (i) { return modulos[y][i]; });
+      for (let x = 0; x < tamano; x += 1) evaluarLinea(function (i) { return modulos[i][x]; });
       for (let y = 0; y < tamano - 1; y += 1) {
         for (let x = 0; x < tamano - 1; x += 1) {
           const c = modulos[y][x];
-          if (c === modulos[y][x + 1] && c === modulos[y + 1][x] && c === modulos[y + 1][x + 1]) { total += 3; }
+          if (c === modulos[y][x + 1] && c === modulos[y + 1][x] && c === modulos[y + 1][x + 1]) {
+            total += 3;
+          }
         }
       }
       let oscuros = 0;
-      modulos.forEach(function (fila) { fila.forEach(function (m) { if (m) { oscuros += 1; } }); });
+      modulos.forEach(function (fila) {
+        fila.forEach(function (m) { if (m) oscuros += 1; });
+      });
       const porcentaje = (oscuros * 100) / (tamano * tamano);
       total += Math.floor(Math.abs(porcentaje - 50) / 5) * 10;
       return total;
     }
+
     let mejorMascara = 0;
     let mejorPuntaje = Infinity;
     for (let m = 0; m < 8; m += 1) {
@@ -317,20 +293,20 @@
         mejorPuntaje = puntaje;
         mejorMascara = m;
       }
-      aplicarMascara(m); // deshace la máscara
+      aplicarMascara(m);
     }
     aplicarMascara(mejorMascara);
     dibujarFormato(mejorMascara);
     return modulos;
   }
 
-  // SVG de un código QR (con margen blanco de 2 módulos). Devuelve '' si el texto no cabe.
+  // SVG vectorial con zona silenciosa de 4 módulos (ISO/IEC 18004) para lectura industrial.
   function svgQR(texto) {
     const matriz = crearMatrizQR(texto);
     if (!matriz) {
-      return '';
+      return '<span class="mt-vacio">Código QR no disponible</span>';
     }
-    const margen = 2;
+    const margen = 4;
     const lado = matriz.length + margen * 2;
     let trazo = '';
     matriz.forEach(function (fila, y) {
@@ -346,21 +322,22 @@
       '<path d="' + trazo + '" fill="#142C32"/></svg>';
   }
 
-  /* --------------------------------- Datos --------------------------------- */
+  /* --------------------------------- Estado --------------------------------- */
 
   const TAMANO_PAGINA = 6;
   const FORMATOS = {
     a6: { texto: 'A6 · 105 × 148 mm', porHoja: 1, pagina: '105mm 148mm' },
     a4: { texto: 'A4 · 4 etiquetas A6', porHoja: 4, pagina: 'A4' }
   };
-  const AVISO_PDF = 'En el cuadro de impresión elige «Guardar como PDF» e imprime al 100 %.';
+  const AVISO_PDF = 'En el cuadro de impresión elige «Guardar como PDF» y escala al 100 %.';
 
-  let etiquetas = [];              // una por equipo, con el QR que está guardado en la base de datos
-  let filtroImpresion = 'todas';   // 'todas' o 'pendientes'
+  let etiquetas = [];
+  let filtroImpresion = 'todas';
   let paginaActual = 1;
-  let activa = null;               // identificador de la etiqueta de la vista previa
-  let ultimaImpresion = [];        // etiquetas enviadas al cuadro de impresión
-  const marcadas = new Set();      // identificadores marcados con la casilla
+  let activa = null;
+  let ultimaImpresion = [];
+  let pendientesConfirmar = [];
+  const marcadas = new Set();
   const cacheQR = {};
 
   const el = {
@@ -372,58 +349,87 @@
     vistaPrevia: document.getElementById('area-vista-previa'),
     chipFormato: document.getElementById('chip-formato'),
     textoDescargar: document.getElementById('texto-descargar'),
+    btnDescargarTodos: document.getElementById('btn-descargar-todos'),
+    btnLimpiarSeleccion: document.getElementById('btn-limpiar-seleccion'),
+    btnDescargarPdf: document.getElementById('btn-descargar-pdf'),
+    btnImprimir: document.getElementById('btn-imprimir'),
     zonaImpresion: document.getElementById('zona-impresion'),
-    estiloPagina: document.getElementById('estilo-pagina')
+    estiloPagina: document.getElementById('estilo-pagina'),
+    dlgImpresion: document.getElementById('dlg-impresion'),
+    dlgImpresionTexto: document.getElementById('dlg-impresion-texto'),
+    btnImpresionCancelar: document.getElementById('btn-impresion-cancelar'),
+    btnImpresionConfirmar: document.getElementById('btn-impresion-confirmar')
   };
 
   async function cargarEtiquetas() {
-    const filas = await datos.listarEquipos();
+    const filas = await datos.listarEquipos({});
     etiquetas = filas.map(function (f) {
       return {
         uuid: f.id,
         id: f.identificador,
         nombre: f.nombre,
         ubicacion: f.ubicacion || 'Sin ubicación',
-        codigoQr: f.codigo_qr,
+        codigoQr: f.codigo_qr || ('MANTTO:' + f.identificador),
         impresa: Boolean(f.qr_impreso_en)
       };
     });
-    if (!etiquetaPorId(activa)) activa = etiquetas.length ? etiquetas[0].id : null;
-    Array.from(marcadas).forEach(function (id) { if (!etiquetaPorId(id)) marcadas.delete(id); });
+    if (!etiquetaPorId(activa)) {
+      activa = etiquetas.length ? etiquetas[0].id : null;
+    }
+    Array.from(marcadas).forEach(function (id) {
+      if (!etiquetaPorId(id)) marcadas.delete(id);
+    });
   }
 
-  /* ------------------------------ Etiquetas ------------------------------ */
+  /* ------------------------------ Renderizado ------------------------------ */
 
   function qrDe(etiqueta) {
-    if (!cacheQR[etiqueta.codigoQr]) cacheQR[etiqueta.codigoQr] = svgQR(etiqueta.codigoQr);
+    if (!cacheQR[etiqueta.codigoQr]) {
+      cacheQR[etiqueta.codigoQr] = svgQR(etiqueta.codigoQr);
+    }
     return cacheQR[etiqueta.codigoQr];
   }
 
   function etiquetaHtml(etiqueta) {
     return '<div class="etiqueta">' +
-      '<div class="etiqueta-cabecera"><span class="etiqueta-marca">MANTTO</span><span class="etiqueta-planta">' + esc(ui.config.PLANTA.toUpperCase()) + '</span></div>' +
+      '<div class="etiqueta-cabecera">' +
+        '<span class="etiqueta-marca">MANTTO</span>' +
+        '<span class="etiqueta-planta">' + esc(ui.config.PLANTA.toUpperCase()) + '</span>' +
+      '</div>' +
       '<div class="etiqueta-qr">' + qrDe(etiqueta) + '</div>' +
-      '<div class="etiqueta-datos"><strong>' + esc(etiqueta.nombre) + '</strong>' +
-      '<span>' + esc(etiqueta.id + ' · ' + etiqueta.ubicacion) + '</span>' +
-      '<small>Escanea para consultar la ficha del equipo</small></div></div>';
+      '<div class="etiqueta-datos">' +
+        '<strong>' + esc(etiqueta.nombre) + '</strong>' +
+        '<span>' + esc(etiqueta.id + ' · ' + etiqueta.ubicacion) + '</span>' +
+        '<small>Escanea para consultar la ficha del equipo</small>' +
+      '</div></div>';
   }
 
   function etiquetaPorId(id) {
     return etiquetas.find(function (e) { return e.id === id; });
   }
 
-  // Etiquetas que cumplen los filtros de zona y de impresión.
   function etiquetasFiltradas() {
     const ubicacion = el.selectEquipos.value;
     return etiquetas.filter(function (e) {
-      return (!ubicacion || e.ubicacion === ubicacion) && (filtroImpresion === 'todas' || !e.impresa);
+      return (!ubicacion || e.ubicacion === ubicacion) &&
+        (filtroImpresion === 'todas' || !e.impresa);
     });
   }
 
-  // Etiquetas que se descargan: las marcadas o, si no hay, todas las del filtro.
   function etiquetasADescargar() {
-    if (marcadas.size) return etiquetas.filter(function (e) { return marcadas.has(e.id); });
+    if (marcadas.size > 0) {
+      return etiquetas.filter(function (e) { return marcadas.has(e.id); });
+    }
     return etiquetasFiltradas();
+  }
+
+  function establecerFiltroImpresion(nuevoFiltro) {
+    filtroImpresion = nuevoFiltro;
+    document.querySelectorAll('.chip-filtro').forEach(function (chip) {
+      const esActivo = chip.dataset.filtro === nuevoFiltro;
+      chip.classList.toggle('active', esActivo);
+      chip.setAttribute('aria-pressed', esActivo ? 'true' : 'false');
+    });
   }
 
   function cardHtml(etiqueta) {
@@ -431,13 +437,17 @@
     return '<article class="etiqueta-card' + (esActiva ? ' activa' : '') + '" data-id="' + esc(etiqueta.id) + '" tabindex="0"' +
       (esActiva ? ' aria-current="true"' : '') + '>' +
       '<div class="card-superior">' +
-      '<label class="card-seleccion"><input type="checkbox" data-accion="marcar"' + (marcadas.has(etiqueta.id) ? ' checked' : '') +
-      ' aria-label="Marcar la etiqueta de ' + esc(etiqueta.nombre) + '"></label>' +
-      '<span class="pill-impresion ' + (etiqueta.impresa ? 'impresa">Impresa' : 'pendiente">Pendiente') + '</span></div>' +
+        '<label class="card-seleccion">' +
+          '<input type="checkbox" data-accion="marcar"' + (marcadas.has(etiqueta.id) ? ' checked' : '') +
+          ' aria-label="Marcar la etiqueta de ' + esc(etiqueta.nombre) + '">' +
+        '</label>' +
+        '<span class="pill-impresion ' + (etiqueta.impresa ? 'impresa">Impresa' : 'pendiente">Pendiente') + '</span>' +
+      '</div>' +
       '<div class="qr-mini">' + qrDe(etiqueta) + '</div>' +
       '<h4 class="card-nombre">' + esc(etiqueta.nombre) + '</h4>' +
       '<div class="card-datos"><span>' + esc(etiqueta.id) + '</span><span>' + esc(etiqueta.ubicacion) + '</span></div>' +
-      '<div class="card-pie"><strong>MANTTO</strong><span>' + esc(ui.config.PLANTA) + '</span></div></article>';
+      '<div class="card-pie"><strong>MANTTO</strong><span>' + esc(ui.config.PLANTA) + '</span></div>' +
+    '</article>';
   }
 
   function dibujarGrid() {
@@ -449,6 +459,7 @@
     el.grid.innerHTML = visibles.length
       ? visibles.map(cardHtml).join('')
       : '<p class="sin-etiquetas">' + (etiquetas.length ? 'No hay etiquetas con los filtros aplicados.' : 'Aún no hay equipos registrados.') + '</p>';
+
     el.resumen.textContent = 'Mostrando ' + visibles.length + ' de ' + filtradas.length + ' etiquetas';
     ui.paginacion(el.paginacion, paginaActual, totalPaginas, function (pagina) {
       paginaActual = pagina;
@@ -458,12 +469,19 @@
   }
 
   function actualizarTextoDescarga() {
-    const cantidad = etiquetasADescargar().length;
-    el.textoDescargar.textContent = 'Descargar ' + cantidad + (cantidad === 1 ? ' código' : ' códigos');
-    document.getElementById('btn-descargar-todos').disabled = cantidad === 0;
-    const sinActiva = !activa;
-    document.getElementById('btn-descargar-pdf').disabled = sinActiva;
-    document.getElementById('btn-imprimir').disabled = sinActiva;
+    const lista = etiquetasADescargar();
+    const cantidad = lista.length;
+    if (marcadas.size > 0) {
+      el.textoDescargar.textContent = 'Descargar ' + cantidad + (cantidad === 1 ? ' marcada' : ' marcadas');
+      el.btnLimpiarSeleccion.hidden = false;
+    } else {
+      el.textoDescargar.textContent = 'Descargar ' + cantidad + (cantidad === 1 ? ' código' : ' códigos');
+      el.btnLimpiarSeleccion.hidden = true;
+    }
+    el.btnDescargarTodos.disabled = cantidad === 0;
+    const sinActiva = !etiquetaPorId(activa);
+    el.btnDescargarPdf.disabled = sinActiva;
+    el.btnImprimir.disabled = sinActiva;
   }
 
   function actualizarContadores() {
@@ -473,25 +491,25 @@
     document.getElementById('n-pendientes').textContent = pendientes;
     document.getElementById('contador-todas').textContent = etiquetas.length;
     document.getElementById('contador-pendientes').textContent = pendientes;
-    document.getElementById('chip-total').textContent = etiquetas.length + ' códigos';
+    document.getElementById('chip-total').textContent = etiquetas.length + (etiquetas.length === 1 ? ' código' : ' códigos');
 
-    // Opciones de zona con la cantidad real de equipos de cada una.
-    const valor = el.selectEquipos.value;
+    const valorPrevio = el.selectEquipos.value;
     const ubicaciones = Array.from(new Set(etiquetas.map(function (e) { return e.ubicacion; }))).sort();
     el.selectEquipos.innerHTML = '<option value="">Todos los equipos (' + etiquetas.length + ')</option>' +
       ubicaciones.map(function (u) {
         const cantidad = etiquetas.filter(function (e) { return e.ubicacion === u; }).length;
         return '<option value="' + esc(u) + '">' + esc(u) + ' (' + cantidad + ')</option>';
       }).join('');
-    el.selectEquipos.value = ubicaciones.indexOf(valor) === -1 ? '' : valor;
+    el.selectEquipos.value = ubicaciones.includes(valorPrevio) ? valorPrevio : '';
   }
-
-  /* ----------------------------- Vista previa ----------------------------- */
 
   function dibujarVistaPrevia() {
     const etiqueta = etiquetaPorId(activa);
-    el.vistaPrevia.innerHTML = etiqueta ? etiquetaHtml(etiqueta) : '<p class="mt-vacio">No hay equipos registrados.</p>';
+    el.vistaPrevia.innerHTML = etiqueta
+      ? etiquetaHtml(etiqueta)
+      : '<p class="mt-vacio">No hay equipos registrados.</p>';
     el.chipFormato.textContent = FORMATOS[el.selectFormato.value].texto;
+    actualizarTextoDescarga();
   }
 
   function seleccionarEtiqueta(id) {
@@ -510,41 +528,57 @@
 
   /* -------------------------- Impresión y descarga -------------------------- */
 
-  // Abre el cuadro de impresión con las etiquetas indicadas; allí se puede elegir «Guardar como PDF».
   function imprimirEtiquetas(lista, mensaje) {
     if (!lista.length) return;
     const formato = el.selectFormato.value;
     const porHoja = FORMATOS[formato].porHoja;
     let html = '';
     for (let i = 0; i < lista.length; i += porHoja) {
-      html += '<div class="hoja hoja-' + formato + '">' + lista.slice(i, i + porHoja).map(etiquetaHtml).join('') + '</div>';
+      html += '<div class="hoja hoja-' + formato + '">' +
+        lista.slice(i, i + porHoja).map(etiquetaHtml).join('') +
+        '</div>';
     }
     ultimaImpresion = lista;
     el.zonaImpresion.innerHTML = html;
     el.estiloPagina.textContent = '@page { size: ' + FORMATOS[formato].pagina + '; margin: 0; }';
     document.body.classList.add('imprimiendo');
     if (mensaje) ui.aviso(mensaje);
-    // Pequeña pausa para que el aviso alcance a verse antes de abrir el cuadro de impresión.
     setTimeout(function () { window.print(); }, 250);
   }
 
-  // Al cerrar el cuadro de impresión no se sabe si se imprimió o se canceló, por eso se pregunta.
-  async function terminarImpresion() {
+  function terminarImpresion() {
     document.body.classList.remove('imprimiendo');
     el.zonaImpresion.innerHTML = '';
     const lista = ultimaImpresion.filter(function (e) { return !e.impresa; });
     ultimaImpresion = [];
     if (!lista.length) return;
-    const texto = lista.length === 1
-      ? '¿Se imprimió la etiqueta de ' + lista[0].id + '? Se marcará como impresa.'
-      : '¿Se imprimieron las ' + lista.length + ' etiquetas? Se marcarán como impresas.';
-    if (!window.confirm(texto)) return;
+
+    pendientesConfirmar = lista;
+    el.dlgImpresionTexto.textContent = lista.length === 1
+      ? '¿Confirmas que se imprimió o guardó la etiqueta de ' + lista[0].id + ' (' + lista[0].nombre + ')? Se marcará como impresa.'
+      : '¿Confirmas que se imprimieron o guardaron las ' + lista.length + ' etiquetas pendientes? Se marcarán como impresas.';
+    el.dlgImpresion.showModal();
+  }
+
+  async function confirmarImpresion() {
+    if (!pendientesConfirmar.length) {
+      el.dlgImpresion.close();
+      return;
+    }
+    const lista = pendientesConfirmar.slice();
+    el.btnImpresionConfirmar.disabled = true;
     try {
-      await datos.marcarQrImpresos(lista.map(function (e) { return e.uuid; }));
+      await datos.marcarQrImpreso(lista.map(function (e) { return e.uuid; }));
+      pendientesConfirmar = [];
+      el.dlgImpresion.close();
       await refrescar();
-      ui.aviso(lista.length === 1 ? 'Etiqueta marcada como impresa.' : lista.length + ' etiquetas marcadas como impresas.');
+      ui.aviso(lista.length === 1
+        ? 'Etiqueta marcada como impresa.'
+        : lista.length + ' etiquetas marcadas como impresas.');
     } catch (error) {
       ui.aviso('No se pudo registrar la impresión: ' + ui.mensajeError(error));
+    } finally {
+      el.btnImpresionConfirmar.disabled = false;
     }
   }
 
@@ -556,17 +590,15 @@
       if (!card) return;
       if (evento.target.closest('.card-seleccion')) {
         if (evento.target.matches('input')) {
-          if (evento.target.checked) {
-            marcadas.add(card.dataset.id);
-          } else {
-            marcadas.delete(card.dataset.id);
-          }
+          if (evento.target.checked) marcadas.add(card.dataset.id);
+          else marcadas.delete(card.dataset.id);
           actualizarTextoDescarga();
         }
         return;
       }
       seleccionarEtiqueta(card.dataset.id);
     });
+
     el.grid.addEventListener('keydown', function (evento) {
       const card = evento.target.closest('.etiqueta-card');
       if (card && evento.target === card && (evento.key === 'Enter' || evento.key === ' ')) {
@@ -577,45 +609,55 @@
 
     document.querySelectorAll('.chip-filtro').forEach(function (chip) {
       chip.addEventListener('click', function () {
-        filtroImpresion = chip.dataset.filtro;
-        document.querySelectorAll('.chip-filtro').forEach(function (otro) {
-          const esActivo = otro === chip;
-          otro.classList.toggle('active', esActivo);
-          otro.setAttribute('aria-pressed', esActivo ? 'true' : 'false');
-        });
+        establecerFiltroImpresion(chip.dataset.filtro);
         paginaActual = 1;
         dibujarGrid();
       });
     });
 
-    el.selectEquipos.addEventListener('change', function () { paginaActual = 1; dibujarGrid(); });
+    el.selectEquipos.addEventListener('change', function () {
+      paginaActual = 1;
+      dibujarGrid();
+    });
     el.selectFormato.addEventListener('change', dibujarVistaPrevia);
 
-    document.getElementById('btn-descargar-todos').addEventListener('click', function () {
+    el.btnLimpiarSeleccion.addEventListener('click', function () {
+      marcadas.clear();
+      dibujarGrid();
+    });
+
+    el.btnDescargarTodos.addEventListener('click', function () {
       imprimirEtiquetas(etiquetasADescargar(), AVISO_PDF);
     });
-    document.getElementById('btn-descargar-pdf').addEventListener('click', function () {
+    el.btnDescargarPdf.addEventListener('click', function () {
       const e = etiquetaPorId(activa);
       if (e) imprimirEtiquetas([e], AVISO_PDF);
     });
-    document.getElementById('btn-imprimir').addEventListener('click', function () {
+    el.btnImprimir.addEventListener('click', function () {
       const e = etiquetaPorId(activa);
       if (e) imprimirEtiquetas([e]);
     });
+
+    el.btnImpresionCancelar.addEventListener('click', function () {
+      pendientesConfirmar = [];
+      el.dlgImpresion.close();
+    });
+    el.btnImpresionConfirmar.addEventListener('click', confirmarImpresion);
     window.addEventListener('afterprint', terminarImpresion);
   }
 
-  // Muestra la etiqueta indicada en ?buscar=... (por ejemplo, desde el ícono QR de Equipos).
   function abrirEtiquetaBuscada(texto) {
     const consulta = normalizar(texto);
     const indice = etiquetas.findIndex(function (e) {
-      return normalizar(e.id) === consulta || normalizar(e.nombre).includes(consulta);
+      return normalizar(e.id) === consulta ||
+        normalizar(e.codigoQr) === consulta ||
+        normalizar(e.nombre).includes(consulta);
     });
     if (indice === -1) {
-      ui.aviso('Aún no hay una etiqueta para «' + texto + '».');
+      ui.aviso('No se encontró una etiqueta para «' + texto + '».');
       return;
     }
-    filtroImpresion = 'todas';
+    establecerFiltroImpresion('todas');
     el.selectEquipos.value = '';
     paginaActual = Math.floor(indice / TAMANO_PAGINA) + 1;
     activa = etiquetas[indice].id;
@@ -633,18 +675,20 @@
   }
 
   ui.iniciar(async function () {
-    conectarMenuLateral();
     ui.mostrarHoraActual();
     await cargarEtiquetas();
     actualizarContadores();
+
     const recibida = ui.parametro('buscar');
     if (recibida) abrirEtiquetaBuscada(recibida);
+
     conectarEventos();
     ui.conectarBusquedaGlobal(function (texto) {
       abrirEtiquetaBuscada(texto);
       dibujarGrid();
       dibujarVistaPrevia();
     });
+
     dibujarGrid();
     dibujarVistaPrevia();
   }, ['supervisor', 'admin'], 'codigos qr');

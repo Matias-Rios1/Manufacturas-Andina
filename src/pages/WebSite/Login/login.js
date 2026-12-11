@@ -105,8 +105,10 @@
     });
 
     // Recuperación de contraseña vía Supabase Auth
+    let recuperando = false;
     enlaceRecuperar.addEventListener('click', async function (evento) {
       evento.preventDefault();
+      if (recuperando) return;
       mostrarMensaje('', false);
 
       const correo = campoCorreo.value.trim();
@@ -127,6 +129,7 @@
         return;
       }
 
+      recuperando = true;
       try {
         const respuesta = await db.auth.resetPasswordForEmail(correo);
         if (respuesta.error) {
@@ -136,6 +139,8 @@
         }
       } catch (_error) {
         mostrarMensaje('No se pudo conectar con el servidor para enviar el correo.', false);
+      } finally {
+        recuperando = false;
       }
     });
 

@@ -26,11 +26,10 @@
                 <span class="atajo" aria-hidden="true">⌘ K</span>
             </div>
             <div class="user-actions">
-                <button type="button" class="notification-btn" aria-label="Notificaciones"><svg width="21" height="21" viewBox="0 0 21 21" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" stroke="#142C32"><path d="M8.75 18.375H12.25M4.375 14.875H16.625L14.875 12.25V7.875C14.875 6.71468 14.4141 5.60188 13.5936 4.78141C12.7731 3.96094 11.6603 3.5 10.5 3.5C9.33968 3.5 8.22688 3.96094 7.40641 4.78141C6.58594 5.60188 6.125 6.71468 6.125 7.875V12.25L4.375 14.875Z"/></svg><span class="indicator"></span></button>
                 <div class="divider-vertical"></div>
                 <div class="user-info">
-                    <span class="user-name">María González</span>
-                    <span class="user-role">Supervisora de mantenimiento</span>
+                    <span class="user-name"></span>
+                    <span class="user-role"></span>
                 </div>
             </div>
         </header>
@@ -42,9 +41,16 @@
                     <p>Administra los activos de tu planta y mantén su información al día.</p>
                 </div>
                 <div class="header-actions">
-                    <button type="button" class="btn btn-outline" id="btn-importar"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" stroke="#142C32"><path d="M9 12V2.25M12.75 6L9 2.25L5.25 6M3 12V15.75H15V12"/></svg>Importar planilla</button>
-                    <input type="file" id="archivo-planilla" accept=".csv,.xlsx,.xls" hidden>
-                    <button type="button" class="btn btn-primary" id="btn-registrar"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" stroke="#142C32"><path d="M9 3.75V9M9 9V14.25M9 9H3.75M9 9H14.25"/></svg>Registrar equipo</button>
+                    <button type="button" class="btn btn-outline" id="btn-plantilla">Plantilla CSV</button>
+                    <button type="button" class="btn btn-outline" id="btn-importar">
+                        <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" stroke="#142C32"><path d="M9 12V2.25M12.75 6L9 2.25L5.25 6M3 12V15.75H15V12"/></svg>
+                        Importar CSV
+                    </button>
+                    <input type="file" id="archivo-planilla" accept=".csv,text/csv" hidden>
+                    <button type="button" class="btn btn-primary" id="btn-registrar">
+                        <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" stroke="#142C32"><path d="M9 3.75V9M9 9V14.25M9 9H3.75M9 9H14.25"/></svg>
+                        Registrar equipo
+                    </button>
                 </div>
             </div>
 
@@ -52,51 +58,45 @@
                 <article class="metric-card">
                     <h3 class="card-title">Registrados</h3>
                     <span class="indicador" style="background-color: #142C32;"></span>
-                    <div class="card-value" data-kpi="total">128</div>
+                    <div class="card-value" data-kpi="total">—</div>
                     <p class="card-desc">Total de activos en planta</p>
                 </article>
                 <article class="metric-card">
                     <h3 class="card-title">Operativos</h3>
                     <span class="indicador" style="background-color: var(--success-text);"></span>
-                    <div class="card-value" style="color: var(--success-text);" data-kpi="operativo">116</div>
-                    <p class="card-desc" data-kpi-desc="operativo">90,6 % del total</p>
+                    <div class="card-value" style="color: var(--success-text);" data-kpi="operativo">—</div>
+                    <p class="card-desc" data-kpi-desc="operativo">&nbsp;</p>
                 </article>
                 <article class="metric-card">
                     <h3 class="card-title">En mantenimiento</h3>
                     <span class="indicador" style="background-color: var(--warning-text);"></span>
-                    <div class="card-value" style="color: var(--warning-text);" data-kpi="en_mantenimiento">08</div>
-                    <p class="card-desc" data-kpi-desc="en_mantenimiento">6,3 % del total</p>
+                    <div class="card-value" style="color: var(--warning-text);" data-kpi="en_mantenimiento">—</div>
+                    <p class="card-desc" data-kpi-desc="en_mantenimiento">&nbsp;</p>
                 </article>
                 <article class="metric-card">
                     <h3 class="card-title">Fuera de servicio</h3>
                     <span class="indicador" style="background-color: var(--danger-text);"></span>
-                    <div class="card-value" style="color: var(--danger-text);" data-kpi="fuera_de_servicio">04</div>
-                    <p class="card-desc" data-kpi-desc="fuera_de_servicio">3,1 % del total</p>
+                    <div class="card-value" style="color: var(--danger-text);" data-kpi="fuera_de_servicio">—</div>
+                    <p class="card-desc" data-kpi-desc="fuera_de_servicio">&nbsp;</p>
                 </article>
             </section>
 
-            <section class="equipos-layout" id="equipos-layout">
+            <section class="equipos-layout sin-panel" id="equipos-layout">
                 <div class="table-container">
                     <div class="status-tabs" role="group" aria-label="Filtrar por estado">
-                        <button type="button" class="tab active" data-estado="todos" aria-pressed="true">Todos <span class="contador" data-contador="todos">128</span></button>
-                        <button type="button" class="tab" data-estado="operativo" aria-pressed="false">Operativos <span class="contador" data-contador="operativo">116</span></button>
-                        <button type="button" class="tab" data-estado="en_mantenimiento" aria-pressed="false">En mantenimiento <span class="contador" data-contador="en_mantenimiento">8</span></button>
-                        <button type="button" class="tab" data-estado="fuera_de_servicio" aria-pressed="false">Fuera de servicio <span class="contador" data-contador="fuera_de_servicio">4</span></button>
+                        <button type="button" class="tab active" data-estado="todos" aria-pressed="true">Todos <span class="contador" data-contador="todos">0</span></button>
+                        <button type="button" class="tab" data-estado="operativo" aria-pressed="false">Operativos <span class="contador" data-contador="operativo">0</span></button>
+                        <button type="button" class="tab" data-estado="en_mantenimiento" aria-pressed="false">En mantenimiento <span class="contador" data-contador="en_mantenimiento">0</span></button>
+                        <button type="button" class="tab" data-estado="fuera_de_servicio" aria-pressed="false">Fuera de servicio <span class="contador" data-contador="fuera_de_servicio">0</span></button>
                     </div>
 
                     <div class="table-filters">
                         <div class="campo-busqueda">
                             <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" stroke="#53666A" class="icono-buscar"><path d="M12 7.5C12 9.98528 9.98528 12 7.5 12C5.01472 12 3 9.98528 3 7.5C3 5.01472 5.01472 3 7.5 3C9.98528 3 12 5.01472 12 7.5Z"/><path d="M11.25 11.25L15 15"/></svg>
-                            <input type="text" id="buscar-equipo" placeholder="Buscar por nombre o ID..." aria-label="Buscar equipo por nombre o ID">
+                            <input type="text" id="buscar-equipo" placeholder="Buscar por nombre, ID o ubicación..." aria-label="Buscar equipo por nombre, ID o ubicación">
                         </div>
                         <select id="filtro-ubicacion" aria-label="Filtrar por ubicación">
                             <option value="">Todas las ubicaciones</option>
-                            <option>Línea 01</option>
-                            <option>Línea 02</option>
-                            <option>Línea 03</option>
-                            <option>Sala de aire</option>
-                            <option>Área de secado</option>
-                            <option>Empaque</option>
                         </select>
                     </div>
 
@@ -118,7 +118,7 @@
                     </div>
 
                     <div class="paginacion">
-                        <span id="resumen-equipos">Mostrando 3 de 128 equipos</span>
+                        <span id="resumen-equipos">Cargando equipos…</span>
                         <div class="paginacion-controles" id="paginacion-equipos"></div>
                     </div>
                 </div>
@@ -132,7 +132,7 @@
                     <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" stroke="#142C32"><path d="M4.16699 9.99998H15.8337M11.667 14.1666L15.8337 9.99998L11.667 5.83331"/></svg>
                 </a>
 
-                <aside class="edit-panel" id="panel-equipo" aria-labelledby="panel-titulo">
+                <aside class="edit-panel" id="panel-equipo" aria-labelledby="panel-titulo" hidden>
                     <div class="panel-encabezado">
                         <h3 id="panel-titulo">Editar equipo</h3>
                         <button type="button" class="btn-cerrar" id="cerrar-panel" aria-label="Cerrar panel"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" stroke="#53666A"><path d="M4.5 4.5L9 9M9 9L13.5 13.5M9 9L4.5 13.5M9 9L13.5 4.5"/></svg></button>
@@ -140,33 +140,42 @@
                     <p class="panel-subtitulo" id="panel-subtitulo">Actualiza la ficha del activo seleccionado.</p>
 
                     <form id="formulario-equipo" novalidate>
-                        <div class="panel-meta">
-                            <span class="chip-id" id="chip-id">EQ-004</span>
-                            <span class="ultima-edicion" id="ultima-edicion">Última edición: hoy, 09:12</span>
+                        <div class="panel-meta" id="panel-meta" hidden>
+                            <span class="chip-id" id="chip-id"></span>
+                            <span class="ultima-edicion" id="ultima-edicion"></span>
                         </div>
 
                         <div class="form-group" id="grupo-id" hidden>
                             <label for="campo-id">Identificador único</label>
-                            <input type="text" id="campo-id" autocomplete="off" maxlength="30" placeholder="EQ-129">
+                            <input type="text" id="campo-id" autocomplete="off" maxlength="30" placeholder="EQ-001">
                         </div>
+
+                        <div class="form-group" id="grupo-qr" hidden>
+                            <label for="campo-qr">Código QR asignado (inmutable)</label>
+                            <input type="text" id="campo-qr" readonly>
+                        </div>
+
                         <div class="form-group">
                             <label for="campo-nombre">Nombre del equipo</label>
                             <input type="text" id="campo-nombre" autocomplete="off" maxlength="80" required>
                         </div>
+
                         <div class="form-row">
                             <div class="form-group">
-                                <label for="campo-ubicacion">Ubicación</label>
-                                <select id="campo-ubicacion"></select>
+                                <label for="campo-ubicacion">Área / Ubicación</label>
+                                <input type="text" id="campo-ubicacion" list="lista-ubicaciones" autocomplete="off" maxlength="80" placeholder="Ej.: Línea 01">
+                                <datalist id="lista-ubicaciones"></datalist>
                             </div>
                             <div class="form-group">
                                 <label for="campo-criticidad">Criticidad</label>
                                 <select id="campo-criticidad">
-                                    <option>Alta</option>
-                                    <option>Media</option>
-                                    <option>Baja</option>
+                                    <option value="alta">Alta</option>
+                                    <option value="media" selected>Media</option>
+                                    <option value="baja">Baja</option>
                                 </select>
                             </div>
                         </div>
+
                         <div class="form-row">
                             <div class="form-group">
                                 <label for="campo-marca">Marca</label>
@@ -177,6 +186,7 @@
                                 <input type="text" id="campo-modelo" autocomplete="off" maxlength="40">
                             </div>
                         </div>
+
                         <div class="form-group">
                             <label for="campo-estado">Estado</label>
                             <select id="campo-estado">
@@ -198,15 +208,15 @@
 
             <footer class="page-footer">
                 <span>INVENTARIO DE ACTIVOS</span>
-                <span class="actualizado">Actualizado hoy a las <span data-hora>09:41</span></span>
+                <span class="actualizado">Actualizado hoy a las <span data-hora>--:--</span></span>
             </footer>
         </main>
 
         <dialog id="dialogo-importacion" aria-labelledby="titulo-importacion">
-            <h3 id="titulo-importacion">Importar planilla</h3>
+            <h3 id="titulo-importacion">Importar inventario desde CSV</h3>
             <p id="resumen-importacion"></p>
             <ul id="observaciones-importacion"></ul>
-            <p class="ayuda-importacion">Columnas admitidas: identificador, nombre, ubicación, marca, modelo, criticidad y estado. Son obligatorias identificador y nombre.</p>
+            <p class="ayuda-importacion">Columnas admitidas: identificador, nombre, ubicacion (o area), marca, modelo, criticidad y estado. Son obligatorias identificador y nombre.</p>
             <div class="dialogo-acciones">
                 <button type="button" class="btn btn-outline" id="cancelar-importacion">Cancelar</button>
                 <button type="button" class="btn btn-primary" id="confirmar-importacion">Importar filas válidas</button>

@@ -43,7 +43,7 @@
   }
 
   function rutaProyecto(rutaDesdeRaiz) {
-    return prefijoRaiz() + rutaDesdeRaiz.replace(/^\\/+/, '');
+    return prefijoRaiz() + rutaDesdeRaiz.replace(/^\/+/, '');
   }
 
   function esContextoMovil() {
