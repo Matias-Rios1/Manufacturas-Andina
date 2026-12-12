@@ -1,12 +1,11 @@
 /**
  * OrdenTrabajo.js
- * Página «Historial de órdenes de trabajo» conectada a Supabase.
+ * Página «Historial de órdenes de trabajo» conectada a Supabase (HU-3 · CA-3-1 a CA-3-5).
  *
- * - Indicadores: vienen de la función reporte_analitico para el período elegido.
- * - Tabla: órdenes reales del período, con filtros por estado, técnico y texto
- *   (también con ?buscar=... y ?periodo=...).
- * - Nueva orden: crea la orden (a partir de un aviso o directa) y asigna técnicos; la base de datos
- *   valida que cada técnico tenga la especialidad requerida.
+ * - Indicadores: provienen de la función reporte_analitico para el período elegido.
+ * - Tabla: órdenes del período con filtros por estado, técnico y búsqueda (?buscar=..., ?periodo=...).
+ * - Nueva orden: creación desde aviso pendiente o directa, filtrado de técnicos por especialidad
+ *   y prioridad alta obligatoria ante riesgo de seguridad o equipo fuera de servicio.
  */
 (function () {
   'use strict';
@@ -31,7 +30,7 @@
   let visibles = [];
   let paginaActual = 1;
   let perfil = null;
-  let catalogos = null; // equipos, técnicos, especialidades y avisos del diálogo
+  let catalogos = { equipos: [], tecnicos: [], especialidades: [], avisos: [] };
 
   const el = {
     periodo: document.getElementById('f-periodo'),
@@ -45,6 +44,7 @@
     dialogo: document.getElementById('dlg-orden')
   };
 
+  function campo(id) { return document.getElementById(id); }
   function texto(id, valor) { document.getElementById(id).textContent = valor; }
 
   function periodoActual() {
@@ -59,7 +59,9 @@
   }
 
   function tecnicosDe(o) {
-    return (o.orden_tecnicos || []).map(function (t) { return t.usuarios && t.usuarios.nombre; }).filter(Boolean);
+    return (o.orden_tecnicos || [])
+      .map(function (t) { return t.usuarios && t.usuarios.nombre; })
+      .filter(Boolean);
   }
 
   /* ------------------------------ Indicadores ------------------------------ */
@@ -90,10 +92,12 @@
 
   function llenarTecnicos() {
     const valor = el.tecnico.value;
-    const nombres = Array.from(new Set(ordenes.reduce(function (lista, o) { return lista.concat(tecnicosDe(o)); }, []))).sort();
+    const nombres = Array.from(new Set(
+      ordenes.reduce(function (lista, o) { return lista.concat(tecnicosDe(o)); }, [])
+    )).sort();
     el.tecnico.innerHTML = '<option value="">Todos los técnicos</option>' +
-      nombres.map(function (n) { return '<option>' + esc(n) + '</option>'; }).join('');
-    el.tecnico.value = nombres.indexOf(valor) === -1 ? '' : valor;
+      nombres.map(function (n) { return '<option value="' + esc(n) + '">' + esc(n) + '</option>'; }).join('');
+    el.tecnico.value = nombres.includes(valor) ? valor : '';
   }
 
   function filtrar() {
@@ -102,10 +106,12 @@
     const tecnico = el.tecnico.value;
     visibles = ordenes.filter(function (o) {
       if (estado && o.estado !== estado) return false;
-      if (tecnico && tecnicosDe(o).indexOf(tecnico) === -1) return false;
+      if (tecnico && !tecnicosDe(o).includes(tecnico)) return false;
       if (!consulta) return true;
       const e = o.equipos || {};
-      return normalizar([ui.codigoOT(o), o.titulo, o.tipo, e.nombre, e.identificador, e.ubicacion, tecnicosDe(o).join(' ')].join(' ')).includes(consulta);
+      return normalizar([
+        ui.codigoOT(o), o.titulo, o.tipo, e.nombre, e.identificador, e.ubicacion, tecnicosDe(o).join(' ')
+      ].join(' ')).includes(consulta);
     });
     paginaActual = 1;
     dibujarTabla();
@@ -157,15 +163,20 @@
     const filas = [['Orden', 'Tipo', 'Equipo', 'Ubicación', 'Técnicos', 'Apertura', 'Estado']];
     visibles.forEach(function (o) {
       const e = o.equipos || {};
-      filas.push([ui.codigoOT(o), o.tipo, e.nombre || '', e.ubicacion || '', tecnicosDe(o).join(', '),
-        ui.fechaHora(o.creada_en), estadoVisible(o).texto]);
+      filas.push([
+        ui.codigoOT(o),
+        o.tipo,
+        e.nombre || '',
+        e.ubicacion || '',
+        tecnicosDe(o).join(', '),
+        ui.fechaHora(o.creada_en),
+        estadoVisible(o).texto
+      ]);
     });
     ui.descargarCsv('ordenes-de-trabajo.csv', filas);
   }
 
   /* ---------------------------- Nueva orden de trabajo ---------------------------- */
-
-  function campo(id) { return document.getElementById(id); }
 
   function mostrarErrorOrden(mensaje) {
     campo('o-error').textContent = mensaje;
@@ -173,19 +184,56 @@
   }
 
   async function cargarCatalogos() {
-    if (catalogos) return catalogos;
     const r = await Promise.all([
-      datos.listarEquipos(), datos.listarTecnicos(), datos.listarEspecialidades(), datos.listarAvisosPendientes()
+      datos.listarEquipos({}),
+      datos.listarTecnicos(),
+      datos.listarEspecialidades(),
+      datos.listarAvisosPendientes()
     ]);
     catalogos = { equipos: r[0], tecnicos: r[1], especialidades: r[2], avisos: r[3] };
     return catalogos;
   }
 
-  // Técnicos activos que tienen la especialidad elegida.
+  function equipoSeleccionado() {
+    const id = campo('o-equipo').value;
+    return catalogos.equipos.find(function (e) { return e.id === id; }) || null;
+  }
+
+  function prioridadForzada() {
+    const eq = equipoSeleccionado();
+    const detenido = Boolean(eq && eq.estado === 'fuera_de_servicio');
+    const riesgo = campo('o-riesgo').checked;
+    return { forzada: detenido || riesgo, detenido: detenido, riesgo: riesgo };
+  }
+
+  // CA-3-4: fuerza prioridad alta cuando el equipo está fuera de servicio o existe riesgo de seguridad.
+  function sincronizarPrioridad() {
+    const estado = prioridadForzada();
+    const select = campo('o-prioridad');
+    const nota = campo('o-prioridad-nota');
+
+    if (estado.forzada) {
+      select.value = 'alta';
+      select.disabled = true;
+      const motivos = [];
+      if (estado.detenido) motivos.push('equipo fuera de servicio');
+      if (estado.riesgo) motivos.push('riesgo de seguridad');
+      nota.textContent = 'Prioridad fijada automáticamente en Alta por ' + motivos.join(' y ') + '.';
+      nota.hidden = false;
+    } else {
+      select.disabled = false;
+      nota.textContent = '';
+      nota.hidden = true;
+    }
+  }
+
+  // CA-3-3: solo técnicos activos que poseen la especialidad requerida.
   function dibujarTecnicos() {
     const especialidad = campo('o-especialidad').value;
     const aptos = catalogos.tecnicos.filter(function (t) {
-      return (t.usuario_especialidades || []).some(function (x) { return x.especialidades && x.especialidades.nombre === especialidad; });
+      return (t.usuario_especialidades || []).some(function (x) {
+        return x.especialidades && x.especialidades.nombre === especialidad;
+      });
     });
     campo('o-tecnicos').innerHTML = aptos.length
       ? aptos.map(function (t) {
@@ -225,27 +273,63 @@
     el.dialogo.showModal();
   }
 
+    campo('form-orden').reset();
+    campo('o-aviso').innerHTML = '<option value="">Sin aviso: orden directa</option>' +
+      catalogos.avisos.map(function (a) {
+        const e = a.equipos || {};
+        return '<option value="' + esc(a.id) + '">' +
+          esc((e.identificador || '') + ' · ' + etiquetaFalla(a.tipo_falla) + ' · ' + ui.fechaHora(a.reportado_en)) +
+          '</option>';
+      }).join('');
+
+    campo('o-equipo').innerHTML = catalogos.equipos.map(function (e) {
+      const marcaDetenido = e.estado === 'fuera_de_servicio' ? ' (Fuera de servicio)' : '';
+      return '<option value="' + esc(e.id) + '">' + esc(e.identificador + ' · ' + e.nombre + marcaDetenido) + '</option>';
+    }).join('');
+
+    campo('o-especialidad').innerHTML = catalogos.especialidades.map(function (e) {
+      return '<option value="' + esc(e.nombre) + '">' + esc(e.etiqueta || e.nombre) + '</option>';
+    }).join('');
+
+    dibujarTecnicos();
+    sincronizarPrioridad();
+
+    if (!catalogos.equipos.length) {
+      mostrarErrorOrden('No hay equipos registrados: registra uno antes de crear una orden.');
+    }
+    el.dialogo.showModal();
+  }
+
   function alElegirAviso() {
     const aviso = catalogos.avisos.find(function (a) { return a.id === campo('o-aviso').value; });
-    if (!aviso) return;
+    if (!aviso) {
+      sincronizarPrioridad();
+      return;
+    }
     const e = aviso.equipos || {};
     campo('o-equipo').value = aviso.equipo_id;
     campo('o-titulo').value = 'Atender ' + etiquetaFalla(aviso.tipo_falla) + ' en ' + (e.nombre || 'el equipo');
     campo('o-descripcion').value = aviso.descripcion || '';
     campo('o-tipo').value = 'correctiva';
+    sincronizarPrioridad();
   }
 
   async function guardarOrden(evento) {
     evento.preventDefault();
     mostrarErrorOrden('');
     const equipoId = campo('o-equipo').value;
+    const especialidad = campo('o-especialidad').value;
     const titulo = campo('o-titulo').value.trim();
+
     if (!equipoId) return mostrarErrorOrden('Elige el equipo de la orden.');
+    if (!especialidad) return mostrarErrorOrden('Selecciona la especialidad requerida.');
     if (!titulo) return mostrarErrorOrden('Ingresa un título para la orden.');
 
+    const estadoPrioridad = prioridadForzada();
     const limite = campo('o-limite').value;
     const boton = campo('o-guardar');
     boton.disabled = true;
+
     try {
       const orden = await datos.crearOrden({
         equipo_id: equipoId,
@@ -253,8 +337,8 @@
         titulo: titulo,
         descripcion: campo('o-descripcion').value.trim() || null,
         tipo: campo('o-tipo').value,
-        especialidad_requerida: campo('o-especialidad').value,
-        prioridad: campo('o-prioridad').value,
+        especialidad_requerida: especialidad,
+        prioridad: estadoPrioridad.forzada ? 'alta' : campo('o-prioridad').value,
         riesgo_seguridad: campo('o-riesgo').checked,
         fecha_limite: limite ? new Date(limite).toISOString() : null,
         creado_por_id: perfil.id
@@ -269,7 +353,7 @@
           fallos.push(ui.mensajeError(error));
         }
       }
-      catalogos = null; // el aviso usado y los técnicos cambian: se vuelven a leer la próxima vez
+
       el.dialogo.close();
       await cargar();
       ui.aviso(fallos.length
@@ -314,6 +398,8 @@
     document.getElementById('btn-exportar').addEventListener('click', exportar);
     document.getElementById('btn-nueva').addEventListener('click', abrirDialogo);
     campo('o-aviso').addEventListener('change', alElegirAviso);
+    campo('o-equipo').addEventListener('change', sincronizarPrioridad);
+    campo('o-riesgo').addEventListener('change', sincronizarPrioridad);
     campo('o-especialidad').addEventListener('change', dibujarTecnicos);
     campo('o-cancelar').addEventListener('click', function () { el.dialogo.close(); });
     campo('form-orden').addEventListener('submit', guardarOrden);
