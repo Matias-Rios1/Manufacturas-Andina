@@ -1,11 +1,11 @@
 /**
  * CodigoQR.js
- * Página «Códigos QR» conectada a Supabase (HU-9.1 · CA-9.1-3, CA-9.1-4, CA-9.1-5).
+ * Página «Códigos QR» conectada a Supabase.
  *
- * - Genera un código QR real (ISO/IEC 18004, modo byte, nivel M, zona silenciosa de 4 módulos)
- *   para cada equipo registrado en Supabase, sin dependencias externas.
- * - Soporta filtros por ubicación y estado de impresión, selección por lotes, búsqueda (?buscar=)
- *   y exportación/impresión en formatos A6 y A4 (4 etiquetas por hoja).
+ * - Etiquetas: un código QR real por equipo (equipos.codigo_qr), con filtros, paginación y vista previa
+ *   (también con ?buscar=EQ-004 desde Equipos).
+ * - Descargar / Imprimir: abre el cuadro de impresión con las etiquetas elegidas (A6 o A4);
+ *   allí se puede escoger «Guardar como PDF». Al terminar, se ofrece marcarlas como impresas.
  */
 (function () {
   'use strict';
