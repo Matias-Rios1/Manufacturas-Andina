@@ -488,35 +488,13 @@
     });
   }
 
-  async function siguienteNumeroOrden() {
-    const anio = new Date().getFullYear();
-    const prefijo = 'OT-' + anio + '-';
-
-    const { data, error } = await db()
-      .from('ordenes_trabajo')
-      .select('numero')
-      .like('numero', prefijo + '%');
-
-    if (error) throw error;
-
-    let maximo = 0;
-    (data || []).forEach(function (fila) {
-      const match = String(fila.numero || '').match(/(\d+)$/);
-      if (match) {
-        const valor = parseInt(match[1], 10);
-        if (valor > maximo) maximo = valor;
-      }
-    });
-
-    return prefijo + String(maximo + 1).padStart(4, '0');
-  }
-
+  // La columna numero es GENERATED ALWAYS AS IDENTITY en PostgreSQL: no debe enviarse en INSERT.
   async function crearOrden(datos) {
     const plantaId = await obtenerPlantaId(datos.planta_id);
     const tecnicosIds = Array.isArray(datos.tecnicosIds) ? datos.tecnicosIds.filter(Boolean) : [];
     const perfil = window.mantto.perfilActual || (sesionApi() && sesionApi().perfilCacheado());
 
-    const basePayload = {
+    const payload = {
       planta_id: plantaId,
       equipo_id: datos.equipo_id,
       aviso_id: datos.aviso_id || null,
@@ -531,32 +509,13 @@
       fecha_limite: datos.fecha_limite || null
     };
 
-    let ordenCreada = null;
-    let ultimoError = null;
+    const { data: ordenCreada, error } = await db()
+      .from('ordenes_trabajo')
+      .insert(payload)
+      .select('id')
+      .single();
 
-    for (let intento = 0; intento < 3; intento += 1) {
-      const numero = datos.numero
-        ? String(datos.numero).trim().toUpperCase()
-        : await siguienteNumeroOrden();
-
-      const { data, error } = await db()
-        .from('ordenes_trabajo')
-        .insert(Object.assign({ numero: numero }, basePayload))
-        .select('id')
-        .single();
-
-      if (!error) {
-        ordenCreada = data;
-        break;
-      }
-
-      ultimoError = error;
-      if (datos.numero || String(error.code || '') !== '23505') {
-        throw error;
-      }
-    }
-
-    if (!ordenCreada) throw ultimoError;
+    if (error) throw error;
 
     if (tecnicosIds.length > 0) {
       await asignarTecnicosOrden(ordenCreada.id, tecnicosIds);

@@ -1,47 +1,46 @@
 /**
- * InicioSesion.js
- * Lógica de la pantalla «Iniciar sesión» de la app móvil.
- *
- * - Valida el formulario e inicia sesión con correo y contraseña (CA-1-6, RNF-3).
- * - Carga el perfil del usuario (rol) y lo guarda para trabajar sin conexión.
- * - Muestra/oculta la contraseña y envía el correo de recuperación.
+ * InicioSesion.js — Autenticación móvil conectada a Supabase Auth y sesion.js (DoD-6 / RNF-3).
  */
 (function () {
   'use strict';
 
   const M = window.Mantto;
-  const formulario = document.querySelector('.login-form');
+  const S = window.mantto && window.mantto.sesion;
+
+  const formulario = document.getElementById('login-form');
   const campoCorreo = document.getElementById('email');
   const campoClave = document.getElementById('password');
-  const botonOjo = document.querySelector('.toggle-password');
-  const botonIngresar = document.querySelector('.btn-submit');
-  const enlaceOlvido = document.querySelector('.forgot-password');
+  const botonOjo = document.getElementById('btn-toggle-clave');
+  const botonIngresar = document.getElementById('btn-ingresar');
+  const enlaceOlvido = document.getElementById('btn-olvido-clave');
+  const mensajeError = document.getElementById('mensaje-error');
+  const estadoConexion = document.getElementById('estado-conexion');
+  const textoConexion = document.getElementById('texto-conexion');
 
-  // Mensaje de error sobre el botón Ingresar.
-  const mensaje = document.createElement('p');
-  mensaje.className = 'mensaje-error';
-  mensaje.setAttribute('role', 'alert');
-  mensaje.hidden = true;
-  formulario.querySelector('.form-actions').parentNode.insertBefore(mensaje, formulario.querySelector('.form-actions'));
-
-  function mostrarError(texto) {
-    mensaje.textContent = texto;
-    mensaje.hidden = !texto;
+  function actualizarRed() {
+    const enLinea = navigator.onLine !== false;
+    estadoConexion.classList.toggle('offline', !enLinea);
+    textoConexion.textContent = enLinea ? 'En línea' : 'Sin conexión';
   }
 
-  function ocupado(valor) {
+  function mostrarError(texto) {
+    mensajeError.textContent = texto || '';
+    mensajeError.hidden = !texto;
+  }
+
+  function fijarCargando(valor) {
     botonIngresar.disabled = valor;
     M.util.etiquetaBoton(botonIngresar, valor ? 'Ingresando…' : 'Ingresar');
   }
 
-  function traducir(error) {
+  function traducirError(error) {
     const texto = String((error && error.message) || error);
-    if (texto === 'PERFIL') return 'Tu cuenta no tiene un perfil asignado. Contacta a tu supervisor.';
-    if (texto === 'INACTIVO') return 'Tu cuenta está inactiva. Contacta a tu supervisor.';
+    if (texto === 'PERFIL') return 'Tu cuenta no tiene un perfil asignado en MANTTO. Contacta a tu supervisor.';
+    if (texto === 'INACTIVO') return 'Tu cuenta está desactivada. Contacta a tu supervisor.';
     if (/invalid login credentials/i.test(texto)) return 'Correo o contraseña incorrectos.';
-    if (/email not confirmed/i.test(texto)) return 'Debes confirmar tu correo antes de ingresar.';
-    if (/fetch|network/i.test(texto)) return 'No hay conexión con el servidor. Inténtalo de nuevo.';
-    return 'No se pudo iniciar sesión. Inténtalo de nuevo.';
+    if (/email not confirmed/i.test(texto)) return 'Debes confirmar tu correo corporativo antes de ingresar.';
+    if (/fetch|network/i.test(texto)) return 'No hay conexión con el servidor. Verifica tu red e inténtalo nuevamente.';
+    return 'No se pudo iniciar sesión. Inténtalo nuevamente.';
   }
 
   botonOjo.addEventListener('click', function () {
@@ -53,65 +52,75 @@
   formulario.addEventListener('submit', async function (evento) {
     evento.preventDefault();
     mostrarError('');
+
     const correo = campoCorreo.value.trim();
     const clave = campoClave.value;
 
-    if (!correo || !clave) return mostrarError('Ingresa tu correo y tu contraseña.');
-    if (!M.cliente) {
-      return mostrarError(M.configurado
-        ? 'No se pudo cargar el servicio de autenticación. Revisa tu conexión.'
-        : 'La aplicación aún no está configurada. Completa Compartido/config.js.');
+    if (!correo || !clave) {
+      mostrarError('Ingresa tu correo corporativo y tu contraseña.');
+      return;
     }
+
+    if (!S || !M.cliente) {
+      mostrarError('El servicio de autenticación no está inicializado. Recarga la página con conexión.');
+      return;
+    }
+
     if (navigator.onLine === false) {
-      return mostrarError('Sin conexión. El primer inicio de sesión en el teléfono requiere Internet.');
+      mostrarError('Sin conexión. El primer inicio de sesión requiere acceso a Internet.');
+      return;
     }
 
-    ocupado(true);
+    fijarCargando(true);
     try {
-      const acceso = await M.cliente.auth.signInWithPassword({ email: correo, password: clave });
-      if (acceso.error) throw acceso.error;
-
-      const perfil = await M.cargarPerfil(acceso.data.user.id);
-      if (!perfil) {
-        await M.cliente.auth.signOut();
-        throw new Error('PERFIL');
-      }
-      if (perfil.activo === false) {
-        await M.cliente.auth.signOut();
-        throw new Error('INACTIVO');
-      }
-      M.cache.guardar('perfil', perfil);
+      const resultado = await S.iniciarSesion(correo, clave);
+      M.cache.guardar('perfil', resultado.perfil);
       M.irA('inicio', null, true);
     } catch (error) {
-      mostrarError(traducir(error));
-      ocupado(false);
+      mostrarError(traducirError(error));
+      fijarCargando(false);
     }
   });
 
   enlaceOlvido.addEventListener('click', async function (evento) {
     evento.preventDefault();
     const correo = campoCorreo.value.trim();
-    if (!correo) return M.ui.aviso('Escribe tu correo y vuelve a tocar «¿Olvidaste tu contraseña?».');
-    if (!M.cliente || navigator.onLine === false) return M.ui.aviso('Necesitas conexión para recuperar tu contraseña.');
-    const r = await M.cliente.auth.resetPasswordForEmail(correo);
-    M.ui.aviso(r.error
-      ? 'No se pudo enviar el correo de recuperación.'
-      : 'Si el correo existe, recibirás un enlace para restablecer tu contraseña.');
+    if (!correo) {
+      M.ui.aviso('Escribe tu correo corporativo y vuelve a presionar «¿Olvidaste tu contraseña?».');
+      campoCorreo.focus();
+      return;
+    }
+    if (!M.cliente || navigator.onLine === false) {
+      M.ui.aviso('Necesitas conexión a Internet para recuperar tu contraseña.');
+      return;
+    }
+    const res = await M.cliente.auth.resetPasswordForEmail(correo);
+    M.ui.aviso(
+      res.error
+        ? 'No se pudo enviar el correo de recuperación.'
+        : 'Si la cuenta existe, recibirás un enlace para restablecer tu contraseña.'
+    );
   });
 
-  // Si ya hay una sesión válida en el teléfono, se entra directamente.
-  if (M.cliente) {
-    M.cliente.auth.getSession().then(function (r) {
-      const sesion = r.data && r.data.session;
-      if (!sesion) return null;
-      return M.cargarPerfil(sesion.user.id).then(function (perfil) {
-        if (perfil && perfil.activo !== false) {
-          M.cache.guardar('perfil', perfil);
-          M.irA('inicio', null, true);
-        }
-      });
-    }).catch(function () { /* se muestra el formulario */ });
+  async function verificarSesionPrevia() {
+    if (!S) return;
+    try {
+      const perfil = await S.perfilActual({ permitirOffline: true });
+      if (perfil && perfil.activo !== false) {
+        M.cache.guardar('perfil', perfil);
+        M.irA('inicio', null, true);
+      }
+    } catch (_err) {
+      // Sin sesión activa: se mantiene el formulario de acceso
+    }
   }
 
-  M.registrarSW();
+  window.addEventListener('online', actualizarRed);
+  window.addEventListener('offline', actualizarRed);
+
+  document.addEventListener('DOMContentLoaded', function () {
+    actualizarRed();
+    M.registrarSW();
+    verificarSesionPrevia();
+  });
 })();

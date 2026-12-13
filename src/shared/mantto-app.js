@@ -587,9 +587,9 @@
     if (window.location.protocol !== 'https:' && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
       return;
     }
-    const rutaSW = sesionApi() ? sesionApi().rutaProyecto('public/sw.js') : '/public/sw.js';
+    const rutaSW = sesionApi() ? sesionApi().rutaProyecto('sw.js') : '/sw.js';
     navigator.serviceWorker.register(rutaSW).catch(function () {
-      // El Service Worker se incorporará en la Fase 4 sin bloquear la app
+      // El Service Worker no bloquea la ejecución de la app si falla el registro
     });
   }
 
