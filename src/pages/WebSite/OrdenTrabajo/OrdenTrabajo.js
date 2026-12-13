@@ -254,6 +254,24 @@
       ui.aviso('No se pudieron cargar los datos para crear la orden: ' + ui.mensajeError(error));
       return;
     }
+    campo('form-orden').reset();
+    campo('o-aviso').innerHTML = '<option value="">Sin aviso: orden directa</option>' +
+      catalogos.avisos.map(function (a) {
+        const e = a.equipos || {};
+        return '<option value="' + esc(a.id) + '">' + esc((e.identificador || '') + ' · ' + etiquetaFalla(a.tipo_falla) + ' · ' + ui.fechaHora(a.reportado_en)) + '</option>';
+      }).join('');
+    campo('o-equipo').innerHTML = catalogos.equipos.map(function (e) {
+      return '<option value="' + esc(e.id) + '">' + esc(e.identificador + ' · ' + e.nombre) + '</option>';
+    }).join('');
+    campo('o-especialidad').innerHTML = catalogos.especialidades.map(function (e) {
+      return '<option value="' + esc(e.nombre) + '">' + esc(e.etiqueta || e.nombre) + '</option>';
+    }).join('');
+    dibujarTecnicos();
+    if (!catalogos.equipos.length) {
+      mostrarErrorOrden('No hay equipos registrados: registra uno antes de crear una orden.');
+    }
+    el.dialogo.showModal();
+  }
 
     campo('form-orden').reset();
     campo('o-aviso').innerHTML = '<option value="">Sin aviso: orden directa</option>' +
