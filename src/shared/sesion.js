@@ -51,17 +51,41 @@
     return ruta.indexOf('/appmobile/') !== -1;
   }
 
+  function esDispositivoMovil() {
+    const nav = window.navigator || {};
+    const ua = nav.userAgent || '';
+    if (nav.userAgentData && nav.userAgentData.mobile === true) return true;
+    if (/(iphone|ipod|ipad|tablet|mobile|windows phone|android)/i.test(ua)) return true;
+    if (/macintosh/i.test(ua) && nav.maxTouchPoints > 1) return true;
+    return Boolean(window.matchMedia && window.matchMedia('(max-width: 767px)').matches);
+  }
+
   function rutaLogin() {
-    if (esContextoMovil()) {
-      return rutaProyecto('src/pages/AppMobile/InicioSesion/InicioSesion.html');
-    }
-    return rutaProyecto('src/pages/WebSite/Login/login.html');
+    return rutaLoginSegunDispositivo();
+  }
+
+  function rutaLoginSegunDispositivo() {
+    return rutaProyecto(esDispositivoMovil()
+      ? 'src/pages/AppMobile/InicioSesion/InicioSesion.html'
+      : 'src/pages/WebSite/Login/login.html');
   }
 
   function rutaInicioSegunRol(perfil) {
     const rol = perfil && perfil.rol;
-    if (rol === 'tecnico' || rol === 'produccion') {
+    if (rol === 'admin') {
+      return rutaProyecto('public/index.html');
+    }
+    if (esDispositivoMovil()) {
+      if (rol === 'bodega') {
+        return rutaProyecto('src/pages/WebSite/Inventario/Inventario.html');
+      }
       return rutaProyecto('src/pages/AppMobile/inicio/inicio.html');
+    }
+    if (rol === 'tecnico' || rol === 'produccion') {
+      return rutaProyecto('src/pages/WebSite/PortalOperativo/PortalOperativo.html');
+    }
+    if (rol === 'bodega') {
+      return rutaProyecto('src/pages/WebSite/Inventario/Inventario.html');
     }
     return rutaProyecto('src/pages/WebSite/Dashboard/Dashboard.html');
   }
@@ -99,7 +123,7 @@
   }
 
   function esSupervisor(perfil) {
-    return Boolean(perfil && (perfil.rol === 'supervisor' || perfil.rol === 'admin'));
+    return Boolean(perfil && (perfil.rol === 'supervisor' || perfil.rol === 'admin' || perfil.rol === 'jefatura'));
   }
 
   function etiquetaRol(rol) {
@@ -215,7 +239,7 @@
     } catch (_err) {
       // Si está sin conexión igualmente limpia la sesión local y redirige
     }
-    window.location.replace(rutaLogin());
+    window.location.replace(rutaLoginSegunDispositivo());
   }
 
   /**
@@ -239,14 +263,14 @@
     if (!perfil || perfil.activo === false) {
       limpiarPerfilCache();
       if (cfg.redirigir) {
-        window.location.replace(rutaLogin());
+        window.location.replace(rutaLoginSegunDispositivo());
       }
       return null;
     }
 
     if (Array.isArray(cfg.rolesPermitidos) && cfg.rolesPermitidos.length > 0) {
       const autorizado = cfg.rolesPermitidos.includes(perfil.rol) ||
-        (perfil.rol === 'admin' && cfg.rolesPermitidos.includes('supervisor'));
+        ((perfil.rol === 'admin' || perfil.rol === 'jefatura') && cfg.rolesPermitidos.includes('supervisor'));
       if (!autorizado) {
         if (cfg.redirigir) {
           window.location.replace(rutaInicioSegunRol(perfil));
@@ -269,6 +293,8 @@
     rutaProyecto: rutaProyecto,
     esContextoMovil: esContextoMovil,
     rutaLogin: rutaLogin,
+    rutaLoginSegunDispositivo: rutaLoginSegunDispositivo,
+    esDispositivoMovil: esDispositivoMovil,
     rutaInicioSegunRol: rutaInicioSegunRol,
     cargarPerfil: cargarPerfil,
     perfilActual: perfilActual,

@@ -26,6 +26,31 @@
     }
   ];
 
+  const MENU_TECNICO = [
+    { titulo: 'MI TRABAJO', items: [
+      { texto: 'Inicio técnico', href: '../PortalOperativo/PortalOperativo.html' },
+      { texto: 'Equipos', carpeta: 'Equipos', archivo: 'Equipos.html' },
+      { texto: 'Reportar falla', href: '../../AppMobile/ReportarFallas/ReportarFallas.html' },
+      { texto: 'Órdenes e intervenciones', href: '../../AppMobile/Ordenes-Trabajo/OrdenTrabajo.html' }
+    ] }
+  ];
+
+  const MENU_PRODUCCION = [
+    { titulo: 'MI TRABAJO', items: [
+      { texto: 'Inicio de producción', href: '../PortalOperativo/PortalOperativo.html' },
+      { texto: 'Equipos', carpeta: 'Equipos', archivo: 'Equipos.html' },
+      { texto: 'Reportar falla', href: '../../AppMobile/ReportarFallas/ReportarFallas.html' }
+    ] }
+  ];
+
+  const MENU_BODEGA = [
+    { titulo: 'LOGÍSTICA', items: [
+      { texto: 'Inventario', carpeta: 'Inventario', archivo: 'Inventario.html' },
+      { texto: 'Equipos', carpeta: 'Equipos', archivo: 'Equipos.html' },
+      { texto: 'Reportar falla', href: '../../AppMobile/ReportarFallas/ReportarFallas.html' }
+    ] }
+  ];
+
   const ETIQUETAS_ROL = {
     admin: 'Administrador',
     supervisor: 'Supervisor',
@@ -69,6 +94,29 @@
     return partes.length >= 2 ? partes[partes.length - 2] : '';
   }
 
+  function menuParaPerfil(perfil) {
+    if (!perfil) return [];
+    if (perfil.rol === 'tecnico') return MENU_TECNICO;
+    if (perfil.rol === 'produccion') return MENU_PRODUCCION;
+    if (perfil.rol === 'bodega') return MENU_BODEGA;
+    return MENU;
+  }
+
+  function construirSecciones(perfil) {
+    const actual = carpetaActual();
+    return menuParaPerfil(perfil).map(function (s) {
+      const enlaces = s.items.map(function (it) {
+        const activo = it.carpeta === actual;
+        const clase = 'mt-item' + (activo ? ' activo' : '');
+        const marca = activo ? ' aria-current="page"' : '';
+        const href = it.href || ('../' + it.carpeta + '/' + it.archivo);
+        return '<a class="' + clase + '" href="' + escaparHtml(href) + '"' + marca + '>' +
+          ICONO + '<span>' + escaparHtml(it.texto) + '</span></a>';
+      }).join('');
+      return '<span class="mt-title">' + escaparHtml(s.titulo) + '</span><nav class="mt-nav">' + enlaces + '</nav>';
+    }).join('');
+  }
+
   function rutaLogin() {
     if (window.mantto && window.mantto.sesion && typeof window.mantto.sesion.rutaLogin === 'function') {
       return window.mantto.sesion.rutaLogin();
@@ -77,21 +125,12 @@
   }
 
   function construirMenu() {
-    const actual = carpetaActual();
-    const secciones = MENU.map(function (s) {
-      const enlaces = s.items.map(function (it) {
-        const clase = 'mt-item' + (it.carpeta === actual ? ' activo' : '');
-        const marca = it.carpeta === actual ? ' aria-current="page"' : '';
-        return '<a class="' + clase + '" href="../' + it.carpeta + '/' + it.archivo + '"' + marca + '>' +
-          ICONO + '<span>' + it.texto + '</span></a>';
-      }).join('');
-      return '<span class="mt-title">' + s.titulo + '</span><nav class="mt-nav">' + enlaces + '</nav>';
-    }).join('');
+    const perfil = window.mantto && window.mantto.perfilActual;
 
     return '<aside class="mt-sidebar" id="mt-sidebar">' +
       '<div class="mt-brand">MANTTO</div>' +
       '<span class="mt-sub">SUPERVISIÓN INDUSTRIAL</span>' +
-      secciones +
+      '<div id="mt-menu-secciones">' + construirSecciones(perfil) + '</div>' +
       '<div class="mt-sesion" id="mt-sesion">' +
         '<div class="mt-sesion-info">' +
           '<span class="mt-sesion-nombre">Verificando sesión…</span>' +
@@ -102,6 +141,9 @@
   }
 
   function actualizarSesion(perfil) {
+    const secciones = document.getElementById('mt-menu-secciones');
+    if (secciones) secciones.innerHTML = construirSecciones(perfil);
+
     const caja = document.getElementById('mt-sesion');
     if (!caja) return;
 

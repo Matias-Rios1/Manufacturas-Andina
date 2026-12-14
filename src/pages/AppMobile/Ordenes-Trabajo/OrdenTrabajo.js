@@ -193,7 +193,7 @@
 
   function pintarAccionesEstado(orden) {
     const puedeCambiarEstado = Boolean(
-      perfil && (perfil.rol === 'supervisor' || perfil.rol === 'admin')
+      perfil && (perfil.rol === 'supervisor' || perfil.rol === 'admin' || perfil.rol === 'jefatura')
     );
     const enLinea = navigator.onLine !== false;
     const estado = orden.estado;
