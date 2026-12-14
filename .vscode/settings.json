@@ -1,0 +1,8 @@
+{
+    "workbench.activityBar.location": "bottom",
+    "workbench.colorTheme": "Monokai Dimmed",
+    "workbench.iconTheme": "vscode-icons",
+    "workbench.preferredDarkColorTheme": "Monokai Dimmed",
+    "workbench.tree.expandMode": "singleClick",
+    "editor.cursorBlinking": "blink"
+}

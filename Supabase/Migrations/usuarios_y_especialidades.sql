@@ -3,9 +3,9 @@ BEGIN;
 ALTER TABLE public.usuarios
   DROP CONSTRAINT IF EXISTS usuarios_rol_check;
 
-ALTER TABLE public.usuarios
-  ADD CONSTRAINT usuarios_rol_check
-  CHECK (rol IN ('tecnico', 'supervisor', 'produccion', 'bodega', 'jefatura'));
+ALTER TABLE public.usuarios DROP CONSTRAINT IF EXISTS usuarios_rol_check;
+ALTER TABLE public.usuarios ADD CONSTRAINT usuarios_rol_check
+  CHECK (rol IN ('admin', 'supervisor', 'tecnico', 'produccion', 'bodega', 'jefatura'));
 
 DO $$
 BEGIN

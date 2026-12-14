@@ -1,0 +1,20 @@
+{
+  "name": "MANTTO — Sistema de Gestión de Mantenimiento",
+  "short_name": "MANTTO",
+  "description": "Sistema de Gestión de Mantenimiento de Activos (SGMA) para operación en terreno de Manufacturas Andina S.A.",
+  "lang": "es-CL",
+  "start_url": "./index.html",
+  "scope": "../",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#142C32",
+  "theme_color": "#142C32",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='36' fill='%23142C32'/%3E%3Crect x='24' y='24' width='144' height='144' rx='24' fill='none' stroke='%23D5F66A' stroke-width='8'/%3E%3Ctext x='96' y='118' text-anchor='middle' font-family='Inter,Arial,sans-serif' font-size='76' font-weight='700' fill='%23D5F66A'%3EM%3C/text%3E%3C/svg%3E",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

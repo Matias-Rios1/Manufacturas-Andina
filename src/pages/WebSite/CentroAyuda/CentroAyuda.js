@@ -360,10 +360,18 @@
     actualizarAyuda();
   }
 
-  document.addEventListener('DOMContentLoaded', function () {
-    conectarMenuLateral();
-    conectarBusquedaGlobal(function (texto) { document.getElementById('buscar-ayuda').value = texto; actualizarAyuda(); });
-    mostrarHoraActual();
-    iniciarAyuda();
+  function contarArticulos() {
+  categorias.forEach(function (c) {
+    const n = preguntas.filter(function (p) { return p.dataset.categoria === c.dataset.categoria; }).length;
+    c.lastElementChild.textContent = n + (n === 1 ? ' artículo' : ' artículos');
   });
+}
+document.addEventListener('DOMContentLoaded', async function () {
+  try { await window.mantto.datos.exigirSesion(); } catch (e) { console.error(e); }
+  conectarMenuLateral();
+  conectarBusquedaGlobal(function (t) { document.getElementById('buscar-ayuda').value = t; actualizarAyuda(); });
+  mostrarHoraActual();
+  contarArticulos();
+  iniciarAyuda();
+});
 })();

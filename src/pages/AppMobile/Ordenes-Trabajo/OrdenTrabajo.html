@@ -2,102 +2,170 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Orden de Trabajo</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#142C32">
+    <title>MANTTO — Órdenes de trabajo</title>
+    <link rel="manifest" href="../../../../public/manifest.json">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="OrdenTrabajo.css">
 </head>
 <body>
-    <header class="app-header">
-        <div class="status-bar">
-            <span class="time">9:41</span>
-            <span class="network">5G  ▰</span>
-        </div>
-        <div class="nav-bar">
-            <button class="back-btn" aria-label="Volver a órdenes">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5L8 12L15 19"/></svg>
-            </button>
-            <h1 class="screen-title">Orden de trabajo</h1>
-        </div>
-    </header>
-
-    <main class="content">
-        <section class="order-summary">
-            <div class="order-meta">
-                <span class="order-id">OT-0248 / CORRECTIVA</span>
-            </div>
-            <div class="badges">
-                <span class="badge status-pending">Pendiente</span>
-                <span class="badge priority-high">Prioridad alta</span>
-            </div>
-            <h2 class="order-title">Revisar vibración<br>en bomba B-04</h2>
-            <div class="order-time">
-                <svg width="18" height="17" viewBox="0 0 18 17" fill="none" stroke="#53666A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15.75 9C15.75 12.7279 12.7279 15.75 9 15.75C5.27208 15.75 2.25 12.7279 2.25 9C2.25 5.27208 5.27208 2.25 9 2.25C12.7279 2.25 15.75 5.27208 15.75 9Z"/><path d="M9 4.5V9L12 10.5"/></svg>
-                <span>Hoy, 10:00 · Duración estimada: 45 min</span>
-            </div>
-        </section>
-
-        <section class="equipment-info">
-            <div class="equip-header">
-                <div class="equip-icon">
-                    <svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="#142C32" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19.25 3.66667C19.7402 4.69299 19.9001 5.84604 19.7078 6.96703C19.5154 8.08802 18.9803 9.12182 18.1761 9.92606C17.3718 10.7303 16.338 11.2654 15.217 11.4578C14.096 11.6501 12.943 11.4902 11.9167 11L4.58334 18.3333C4.21866 18.698 3.72406 18.9029 3.20834 18.9029C2.69261 18.9029 2.19801 18.698 1.83334 18.3333C1.46866 17.9687 1.26379 17.4741 1.26379 16.9583C1.26379 16.4426 1.46866 15.948 1.83334 15.5833L9.16667 8.25C8.67651 7.22367 8.51658 6.07063 8.70891 4.94964C8.90124 3.82865 9.43637 2.79485 10.2406 1.99061C11.0449 1.18637 12.0786 0.651236 13.1996 0.458905C14.3206 0.266573 15.4737 0.426502 16.5 0.916668L12.8333 4.58333L16.5 8.25L20.1667 4.58333L19.25 3.66667Z"/></svg>
-                </div>
-                <div class="equip-details">
-                    <h3 class="equip-name">Bomba centrífuga B-04</h3>
-                    <p class="equip-location">Línea 02 · Planta Norte</p>
-                </div>
-                <button class="equip-link" aria-label="Consultar ficha del equipo">
-                    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#142C32" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 4.16666L13.3333 10L7.5 15.8333"/></svg>
+    <div class="app-shell">
+        <header class="app-header">
+            <div class="nav-bar">
+                <button type="button" class="back-btn" id="btn-volver" aria-label="Volver">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M15 5L8 12L15 19"/>
+                    </svg>
                 </button>
-            </div>
-            <hr class="divider">
-            <div class="equip-footer">
-                <span class="label">RESPONSABLE</span>
-                <p class="responsible-name">Carlos Méndez · Mecánico</p>
-                <p class="report-info">Reportada hoy, 09:32 por Ana Torres</p>
-            </div>
-        </section>
-
-        <section class="work-plan">
-            <h3 class="section-title">Diagnóstico inicial</h3>
-            <p class="diagnosis-text">Vibración inusual al arrancar. Revisar el acoplamiento y los rodamientos.</p>
-
-            <div class="safety-warning">
-                <svg class="warning-icon" width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="#624D13" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.41671 9.16667H15.5834C16.5959 9.16667 17.4167 9.98748 17.4167 11V17.4167C17.4167 18.4292 16.5959 19.25 15.5834 19.25H6.41671C5.40419 19.25 4.58337 18.4292 4.58337 17.4167V11C4.58337 9.98748 5.40419 9.16667 6.41671 9.16667Z"/><path d="M7.33337 9.16667V6.41667C7.33337 5.44421 7.71968 4.51157 8.40732 3.82394C9.09495 3.13631 10.0276 2.75 11 2.75C11.9725 2.75 12.9051 3.13631 13.5928 3.82394C14.2804 4.51157 14.6667 5.44421 14.6667 6.41667V9.16667M11 13.75V15.5833"/></svg>
-                <div class="warning-content">
-                    <strong>Antes de intervenir</strong>
-                    <p>Aislar y bloquear la energía (LOTO).</p>
+                <div class="header-titles">
+                    <h1 class="screen-title" id="titulo-pantalla">Órdenes de trabajo</h1>
+                    <p class="screen-subtitle" id="subtitulo-pantalla">Cargando…</p>
                 </div>
+                <span class="net-pill" id="estado-conexion">
+                    <span class="dot" aria-hidden="true"></span>
+                    <span id="texto-conexion">En línea</span>
+                </span>
+            </div>
+        </header>
+
+        <!-- VISTA 1: LISTADO DE ÓRDENES ASIGNADAS (sin ?id=) -->
+        <main class="content" id="vista-lista" hidden>
+            <div class="filtros-bar" id="filtros-estado" role="tablist" aria-label="Filtrar órdenes por estado">
+                <button type="button" class="filtro-chip activo" data-estado="activas">Activas</button>
+                <button type="button" class="filtro-chip" data-estado="todas">Todas</button>
+                <button type="button" class="filtro-chip" data-estado="en_progreso">En progreso</button>
+                <button type="button" class="filtro-chip" data-estado="completada">Completadas</button>
             </div>
 
-            <div class="steps-header">
-                <h3 class="section-title">Plan de trabajo</h3>
-                <span class="steps-count">3 pasos</span>
+            <div class="sync-row">
+                <span id="texto-sync-ordenes">Consultando órdenes…</span>
+                <button type="button" class="btn-sync-inline" id="btn-refrescar-ordenes">Actualizar</button>
             </div>
-            
-            <ol class="step-list">
-                <li>
-                    <span class="step-num">1</span>
-                    <span class="step-desc">Verificar bloqueo y EPP</span>
-                </li>
-                <li>
-                    <span class="step-num">2</span>
-                    <span class="step-desc">Inspeccionar acoplamiento</span>
-                </li>
-                <li>
-                    <span class="step-num">3</span>
-                    <span class="step-desc">Medir vibración y registrar</span>
-                </li>
-            </ol>
-        </section>
-    </main>
 
-    <footer class="action-footer">
-        <button class="start-btn">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#142C32" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4L20 12L8 20V4Z"/></svg>
-            Iniciar trabajo
-        </button>
-        <p class="action-hint">Al iniciar, la orden pasa a En curso.</p>
-        <div class="home-indicator"></div>
-    </footer>
+            <div class="ordenes-lista" id="contenedor-lista-ordenes">
+                <p class="estado-vacio">Cargando órdenes de trabajo…</p>
+            </div>
+        </main>
+
+        <!-- VISTA 2: DETALLE DE ORDEN SELECCIONADA (?id=<UUID>) -->
+        <main class="content content-detalle" id="vista-detalle" hidden>
+            <div class="origen-banner" id="banner-origen-detalle" hidden></div>
+
+            <section class="order-summary">
+                <div class="order-meta">
+                    <span class="order-id" id="ot-codigo">—</span>
+                    <span class="order-especialidad" id="ot-especialidad">—</span>
+                </div>
+                <div class="badges">
+                    <span class="badge" id="ot-badge-estado">—</span>
+                    <span class="badge" id="ot-badge-prioridad">—</span>
+                </div>
+                <h2 class="order-title" id="ot-titulo">—</h2>
+                <div class="order-time">
+                    <svg width="16" height="16" viewBox="0 0 18 18" fill="none" stroke="#53666A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="9" cy="9" r="6.75"/>
+                        <path d="M9 4.5V9L12 10.5"/>
+                    </svg>
+                    <span id="ot-fechas">—</span>
+                </div>
+            </section>
+
+            <section class="equipment-info">
+                <div class="equip-header">
+                    <div class="equip-icon" aria-hidden="true">
+                        <svg width="20" height="20" viewBox="0 0 22 22" fill="none" stroke="#142C32" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M19.25 3.67A6.5 6.5 0 0 1 11.92 11L4.58 18.33A1.94 1.94 0 0 1 1.83 15.58L9.17 8.25A6.5 6.5 0 0 1 16.5 0.92L12.83 4.58L16.5 8.25L20.17 4.58L19.25 3.67Z"/>
+                        </svg>
+                    </div>
+                    <div class="equip-details">
+                        <h3 class="equip-name" id="ot-equipo-nombre">—</h3>
+                        <p class="equip-location" id="ot-equipo-ubicacion">—</p>
+                    </div>
+                    <a href="#" class="equip-link" id="ot-link-ficha" aria-label="Ver ficha del equipo">
+                        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#142C32" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M7.5 4.17L13.33 10L7.5 15.83"/>
+                        </svg>
+                    </a>
+                </div>
+                <hr class="divider">
+                <div class="equip-footer">
+                    <span class="label">TÉCNICOS ASIGNADOS</span>
+                    <p class="responsible-name" id="ot-tecnicos">—</p>
+                    <p class="report-info" id="ot-origen-aviso" hidden></p>
+                </div>
+            </section>
+
+            <section class="work-plan">
+                <h3 class="section-title">Descripción e instrucciones</h3>
+                <p class="diagnosis-text" id="ot-descripcion">—</p>
+
+                <div class="safety-warning" id="ot-alerta-seguridad" hidden>
+                    <svg class="warning-icon" width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="#624D13" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect x="4.58" y="9.17" width="12.83" height="10.08" rx="1.83"/>
+                        <path d="M7.33 9.17V6.42A3.67 3.67 0 0 1 14.67 6.42V9.17M11 13.75V15.58"/>
+                    </svg>
+                    <div class="warning-content">
+                        <strong>Riesgo de seguridad declarado</strong>
+                        <p>Aplicar bloqueo y etiquetado (LOTO) y verificar EPP antes de intervenir el activo.</p>
+                    </div>
+                </div>
+
+                <div class="aviso-foto-wrap" id="ot-foto-wrap" hidden>
+                    <h3 class="section-title">Evidencia del aviso asociado</h3>
+                    <img id="ot-foto-img" alt="Fotografía del aviso de falla">
+                </div>
+            </section>
+
+            <section class="acciones-estado-card" id="panel-acciones-estado" hidden>
+                <div class="acciones-botones" id="contenedor-botones-estado"></div>
+                <p class="action-hint" id="texto-ayuda-estado"></p>
+            </section>
+        </main>
+
+        <!-- Navegación inferior -->
+        <nav class="bottom-nav" aria-label="Navegación principal">
+            <a href="../inicio/inicio.html" class="nav-item">
+                <svg width="22" height="22" viewBox="0 0 23 23" fill="none" stroke="#53666A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M2.875 9.58333L11.5 2.875L20.125 9.58333V20.125H14.375V13.4167H8.625V20.125H2.875V9.58333Z"/>
+                </svg>
+                <span>Inicio</span>
+            </a>
+            <a href="OrdenTrabajo.html" class="nav-item activo" aria-current="page">
+                <div class="nav-bg"></div>
+                <svg width="22" height="22" viewBox="0 0 23 23" fill="none" stroke="#142C32" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M6.70832 3.83334H16.2917C17.3502 3.83334 18.2083 4.69146 18.2083 5.75001V18.2083C18.2083 19.2669 17.3502 20.125 16.2917 20.125H6.70832C5.64978 20.125 4.79166 19.2669 4.79166 18.2083V5.75001C4.79166 4.69146 5.64978 3.83334 6.70832 3.83334Z"/>
+                    <path d="M8.625 3.83332V1.91666H14.375V3.83332M8.625 9.58332H14.375M8.625 14.375H14.375"/>
+                </svg>
+                <span>Órdenes</span>
+            </a>
+            <a href="../EscanerQR/EscanerQR.html" class="nav-item">
+                <svg width="22" height="22" viewBox="0 0 23 23" fill="none" stroke="#53666A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M2.875 7.66667V2.875H7.66667M15.3333 2.875H20.125V7.66667M2.875 15.3333V20.125H7.66667M15.3333 20.125H20.125V15.3333"/>
+                    <rect x="6.7" y="6.7" width="2.9" height="2.9"/>
+                    <rect x="13.4" y="6.7" width="2.9" height="2.9"/>
+                    <rect x="6.7" y="13.4" width="2.9" height="2.9"/>
+                    <rect x="13.4" y="13.4" width="2.9" height="2.9"/>
+                </svg>
+                <span>Escanear</span>
+            </a>
+            <button type="button" class="nav-item nav-btn" id="btn-cuenta">
+                <svg width="22" height="22" viewBox="0 0 23 23" fill="none" stroke="#53666A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="11.5" cy="6.7" r="3.8"/>
+                    <path d="M3.83 20.12V18.2A7.67 7.67 0 0 1 19.17 18.2V20.12"/>
+                </svg>
+                <span>Cuenta</span>
+            </button>
+        </nav>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+    <script src="../../../shared/supabase.js"></script>
+    <script src="../../../shared/sesion.js"></script>
+    <script src="../../../shared/Datos.js"></script>
+    <script src="../../../shared/mantto-app.js"></script>
+    <script src="OrdenTrabajo.js"></script>
 </body>
 </html>
