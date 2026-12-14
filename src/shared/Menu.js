@@ -30,8 +30,9 @@
     { titulo: 'MI TRABAJO', items: [
       { texto: 'Inicio técnico', href: '../PortalOperativo/PortalOperativo.html' },
       { texto: 'Equipos', carpeta: 'Equipos', archivo: 'Equipos.html' },
-      { texto: 'Reportar falla', href: '../../AppMobile/ReportarFallas/ReportarFallas.html' },
-      { texto: 'Órdenes e intervenciones', href: '../../AppMobile/Ordenes-Trabajo/OrdenTrabajo.html' }
+      { texto: 'Reportar falla', href: '../ReportarFallas/ReportarFallas.html' },
+      { texto: 'Mis avisos', carpeta: 'MisAvisos', archivo: 'MisAvisos.html' },
+      { texto: 'Órdenes e intervenciones', href: '../TrabajoTecnico/OrdenTrabajo.html' }
     ] }
   ];
 
@@ -39,7 +40,8 @@
     { titulo: 'MI TRABAJO', items: [
       { texto: 'Inicio de producción', href: '../PortalOperativo/PortalOperativo.html' },
       { texto: 'Equipos', carpeta: 'Equipos', archivo: 'Equipos.html' },
-      { texto: 'Reportar falla', href: '../../AppMobile/ReportarFallas/ReportarFallas.html' }
+      { texto: 'Reportar falla', href: '../ReportarFallas/ReportarFallas.html' },
+      { texto: 'Mis avisos', carpeta: 'MisAvisos', archivo: 'MisAvisos.html' }
     ] }
   ];
 
@@ -47,7 +49,8 @@
     { titulo: 'LOGÍSTICA', items: [
       { texto: 'Inventario', carpeta: 'Inventario', archivo: 'Inventario.html' },
       { texto: 'Equipos', carpeta: 'Equipos', archivo: 'Equipos.html' },
-      { texto: 'Reportar falla', href: '../../AppMobile/ReportarFallas/ReportarFallas.html' }
+      { texto: 'Reportar falla', href: '../ReportarFallas/ReportarFallas.html' },
+      { texto: 'Mis avisos', carpeta: 'MisAvisos', archivo: 'MisAvisos.html' }
     ] }
   ];
 
@@ -78,6 +81,13 @@
     .mt-sesion-rol{font-size:10px;color:#C4D0CE}
     .mt-sesion-btn{width:100%;padding:7px 10px;border:1px solid #48656C;border-radius:6px;background:transparent;color:#D5F66A;font-size:11px;font-weight:600;cursor:pointer;text-align:center;text-decoration:none;display:block}
     .mt-sesion-btn:hover{background:#142C32}
+    @media (max-width: 900px) {
+      body { flex-direction: column !important; }
+      body > .mt-sidebar { width:100%;height:auto;position:static;padding:14px; }
+      .mt-sidebar .mt-nav { flex-direction:row;flex-wrap:wrap; }
+      .mt-sidebar .mt-title { margin:12px 0 6px; }
+      .mt-sidebar .mt-sesion { margin-top:12px; }
+    }
   `;
 
   function escaparHtml(texto) {
@@ -106,7 +116,7 @@
     const actual = carpetaActual();
     return menuParaPerfil(perfil).map(function (s) {
       const enlaces = s.items.map(function (it) {
-        const activo = it.carpeta === actual;
+        const activo = it.carpeta === actual || Boolean(it.href && it.href.split('/')[1] === actual);
         const clase = 'mt-item' + (activo ? ' activo' : '');
         const marca = activo ? ' aria-current="page"' : '';
         const href = it.href || ('../' + it.carpeta + '/' + it.archivo);

@@ -57,7 +57,8 @@
     if (nav.userAgentData && nav.userAgentData.mobile === true) return true;
     if (/(iphone|ipod|ipad|tablet|mobile|windows phone|android)/i.test(ua)) return true;
     if (/macintosh/i.test(ua) && nav.maxTouchPoints > 1) return true;
-    return Boolean(window.matchMedia && window.matchMedia('(max-width: 767px)').matches);
+    // El ancho solo adapta el diseño: una ventana de escritorio estrecha sigue siendo web.
+    return false;
   }
 
   function rutaLogin() {

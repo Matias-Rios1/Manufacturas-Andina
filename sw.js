@@ -4,8 +4,8 @@
  */
 'use strict';
 
-const CACHE_SHELL = 'mantto-shell-v2';
-const CACHE_RUNTIME = 'mantto-runtime-v2';
+const CACHE_SHELL = 'mantto-shell-v3';
+const CACHE_RUNTIME = 'mantto-runtime-v3';
 
 const RUTAS_APP_SHELL = [
   './index.html',
@@ -16,6 +16,19 @@ const RUTAS_APP_SHELL = [
   './src/shared/Datos.js',
   './src/shared/mantto-app.js',
   './src/shared/ui.js',
+  './src/shared/Menu.js',
+  './src/shared/iconos.js',
+  './src/shared/operacion-web.css',
+  './src/pages/WebSite/PortalOperativo/PortalOperativo.html',
+  './src/pages/WebSite/PortalOperativo/PortalOperativo.css',
+  './src/pages/WebSite/PortalOperativo/PortalOperativo.js',
+  './src/pages/WebSite/MisAvisos/MisAvisos.html',
+  './src/pages/WebSite/MisAvisos/MisAvisos.css',
+  './src/pages/WebSite/MisAvisos/MisAvisos.js',
+  './src/pages/WebSite/ReportarFallas/ReportarFallas.html',
+  './src/pages/WebSite/ReportarFallas/ReportarFallas.css',
+  './src/pages/WebSite/TrabajoTecnico/OrdenTrabajo.html',
+  './src/pages/WebSite/TrabajoTecnico/OrdenTrabajo.css',
   './src/pages/AppMobile/InicioSesion/InicioSesion.html',
   './src/pages/AppMobile/InicioSesion/InicioSesion.css',
   './src/pages/AppMobile/InicioSesion/InicioSesion.js',

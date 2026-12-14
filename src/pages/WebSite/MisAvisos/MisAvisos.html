@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mis avisos — MANTTO</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="MisAvisos.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="../../../shared/supabase.js"></script><script src="../../../shared/sesion.js"></script>
+<script src="../../../shared/ui.js"></script><script src="../../../shared/Datos.js"></script>
+<script src="../../../shared/mantto-app.js"></script><script src="../../../shared/Menu.js" defer></script>
+</head><body class="operacion-web"><main class="m-stage">
+<header class="m-heading"><div><h1>Mis avisos</h1><p>Reportes registrados con tu cuenta y pendientes de sincronización.</p></div>
+<a class="m-btn lime" href="../ReportarFallas/ReportarFallas.html">Reportar falla</a></header>
+<p class="m-status" id="avisos-estado" role="status">Cargando avisos…</p>
+<section class="m-panel" id="avisos-lista">
+<header class="m-panel-head"><h2>Avisos registrados</h2><button class="m-btn secondary" id="avisos-actualizar" type="button">Actualizar</button></header>
+<div class="m-panel-body"><label for="avisos-buscar">Buscar por equipo, falla o descripción</label><input type="search" class="m-search" id="avisos-buscar"></div>
+<div id="avisos-registros" aria-live="polite"></div></section>
+<section class="m-panel" id="aviso-detalle" hidden>
+<header class="m-panel-head"><h2>Detalle del aviso</h2><a href="MisAvisos.html" class="m-btn secondary">Volver a mis avisos</a></header>
+<div class="m-panel-body" id="aviso-contenido"></div></section>
+</main><script src="MisAvisos.js"></script></body></html>
