@@ -1,3 +1,5 @@
 /* Componentes funcionales compartidos; composición web adaptada de Figma. */
 @import url("../../AppMobile/ReportarFallas/ReportarFallas.css");
 @import url("../../../shared/operacion-web.css");
+
+.link-cambiar-equipo { border:0; background:transparent; cursor:pointer; }
