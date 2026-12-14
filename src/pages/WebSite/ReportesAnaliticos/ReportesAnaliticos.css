@@ -465,3 +465,8 @@ body {
 .text-green { color: var(--accent-green); }
 .link { color: var(--accent-green); text-decoration: none; font-weight: 600; }
 .footer-note { font-size: 11px; color: var(--text-muted); margin-top: 15px; }
+.avisos-card { margin-top: 24px; }
+.avisos-tabla { overflow-x: auto; }
+.avisos-tabla .data-table { min-width: 780px; }
+.avisos-tabla td { vertical-align: top; }
+.avisos-tabla .descripcion-aviso { max-width: 320px; white-space: normal; overflow-wrap: anywhere; }

@@ -351,7 +351,7 @@
 
   // ---------- Avisos de anomalías (HU-2, HU-3) ----------
   async function listarAvisos(filtros) {
-    const { estado, reportadoPorId } = filtros || {};
+    const { estado, reportadoPorId, desde, hasta } = filtros || {};
     let q = db()
       .from('avisos')
       .select(
@@ -363,6 +363,8 @@
 
     if (estado) q = q.eq('estado', estado);
     if (reportadoPorId) q = q.eq('reportado_por_id', reportadoPorId);
+    if (desde) q = q.gte('reportado_en', desde);
+    if (hasta) q = q.lt('reportado_en', hasta);
 
     const { data, error } = await q;
     if (error) throw error;

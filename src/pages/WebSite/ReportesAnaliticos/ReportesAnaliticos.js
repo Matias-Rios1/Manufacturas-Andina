@@ -16,6 +16,7 @@
   const PERIODOS = ui.periodos();
   const TIPOS_FALLA = { vibracion: 'Vibración', fuga: 'Fugas', ruido: 'Ruido', otra: 'Otra falla', sin_clasificar: 'Sin aviso asociado' };
   let reporte = null;
+  let avisosPeriodo = [];
 
   function $(id) { return document.getElementById(id); }
   function texto(id, valor) { $(id).textContent = valor; }
@@ -50,7 +51,7 @@
     const n = Math.min(3, r.equipos_recurrentes.length);
     const concentran = n === 1 ? '1 equipo concentra ' : n + ' equipos concentran ';
     texto('r4-valor', ui.numero(rec.recurrentes));
-    texto('r4-detalle', 'De ' + rec.fallas + ' fallas registradas · ' + ui.porcentaje(rec.recurrentes, rec.fallas, 0));
+    texto('r4-detalle', 'De ' + rec.fallas + ' órdenes correctivas · ' + ui.porcentaje(rec.recurrentes, rec.fallas, 0));
     texto('r4-tendencia', n ? concentran + rec.top3 + ' casos' : 'Sin fallas recurrentes en el período');
   }
 
@@ -74,7 +75,7 @@
   }
 
   function pintarTipos(lista, recurrentes) {
-    texto('sub-tipos', recurrentes + ' casos recurrentes de ' + reporte.recurrentes.fallas + ' fallas registradas');
+    texto('sub-tipos', recurrentes + ' casos recurrentes de ' + reporte.recurrentes.fallas + ' órdenes correctivas');
     $('lista-tipos').innerHTML = lista.length
       ? lista.map(function (t, i) {
         const pct = recurrentes ? Math.round((t.casos * 100) / recurrentes) : 0;
@@ -113,6 +114,24 @@
       : '<tr><td colspan="3" class="mt-vacio">No hay equipos con dos o más fallas en el período.</td></tr>';
   }
 
+  function pintarAvisos(lista) {
+    texto('sub-avisos', lista.length + (lista.length === 1
+      ? ' aviso enviado durante el período seleccionado'
+      : ' avisos enviados durante el período seleccionado'));
+    $('cuerpo-avisos').innerHTML = lista.length
+      ? lista.map(function (a) {
+        const equipo = a.equipos || {};
+        const autor = a.reportado_por || {};
+        return '<tr><td>' + esc(ui.fechaHora(a.reportado_en)) + '</td>' +
+          '<td>' + esc([equipo.identificador, equipo.nombre].filter(Boolean).join(' — ') || 'Equipo sin datos') + '</td>' +
+          '<td>' + esc(TIPOS_FALLA[a.tipo_falla] || a.tipo_falla || '—') + '</td>' +
+          '<td>' + esc(autor.nombre || 'Sin nombre disponible') + '</td>' +
+          '<td class="descripcion-aviso">' + esc(a.descripcion || 'Sin descripción') + '</td>' +
+          '<td>' + esc(a.estado || '—') + '</td></tr>';
+      }).join('')
+      : '<tr><td colspan="6" class="mt-vacio">No hay avisos registrados en este período.</td></tr>';
+  }
+
   /* ----------------------------------- Carga ----------------------------------- */
 
   async function cargar() {
@@ -124,6 +143,14 @@
     pintarTipos(reporte.por_tipo, reporte.recurrentes.recurrentes);
     pintarTecnicos(reporte.por_tecnico);
     pintarEquipos(reporte.equipos_recurrentes, p);
+    try {
+      avisosPeriodo = await datos.listarAvisos(ui.limitesISO(p));
+      pintarAvisos(avisosPeriodo);
+    } catch (error) {
+      avisosPeriodo = [];
+      texto('sub-avisos', 'No se pudieron cargar los avisos.');
+      $('cuerpo-avisos').innerHTML = '<tr><td colspan="6" class="mt-vacio">No se pudieron consultar los avisos. Revisa la conexión y vuelve a actualizar.</td></tr>';
+    }
   }
 
   function actualizar() {
@@ -139,7 +166,7 @@
       ['Disponibilidad', reporte.disponibilidad.operativos + ' de ' + reporte.disponibilidad.total + ' equipos operativos'],
       ['Tiempo medio de resolución (h)', reporte.mttr.horas == null ? '' : reporte.mttr.horas, 'Período anterior (h)', reporte.mttr.horas_anterior == null ? '' : reporte.mttr.horas_anterior],
       ['Mantención preventiva', reporte.preventivo.completadas + ' de ' + reporte.preventivo.total + ' completadas'],
-      ['Fallas recurrentes', reporte.recurrentes.recurrentes + ' de ' + reporte.recurrentes.fallas + ' fallas'],
+      ['Fallas recurrentes', reporte.recurrentes.recurrentes + ' de ' + reporte.recurrentes.fallas + ' órdenes correctivas'],
       [],
       ['Especialidad', 'MTTR período (h)', 'MTTR anterior (h)']
     ];
@@ -150,6 +177,13 @@
     reporte.por_tecnico.forEach(function (t) { filas.push([t.nombre, t.completadas, t.mttr == null ? '' : t.mttr, t.dentro_plazo == null ? '' : t.dentro_plazo]); });
     filas.push([], ['Equipo', 'Casos']);
     reporte.equipos_recurrentes.forEach(function (e) { filas.push([e.nombre, e.casos]); });
+    filas.push([], ['AVISOS DE FALLA DEL PERÍODO'], ['Fecha', 'Equipo', 'Tipo', 'Reportado por', 'Descripción', 'Estado']);
+    avisosPeriodo.forEach(function (a) {
+      const equipo = a.equipos || {};
+      filas.push([a.reportado_en, [equipo.identificador, equipo.nombre].filter(Boolean).join(' — '),
+        TIPOS_FALLA[a.tipo_falla] || a.tipo_falla || '', (a.reportado_por || {}).nombre || '',
+        a.descripcion || '', a.estado || '']);
+    });
     ui.descargarCsv('reporte-analitico.csv', filas);
   }
 
