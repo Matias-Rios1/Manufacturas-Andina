@@ -76,6 +76,7 @@
       ? fila.actualizado_en
       : null;
     const editadoPor = fila.actualizado_por_nombre ||
+      (fila.editor && fila.editor.nombre) ||
       (fila.actualizado_por && fila.actualizado_por.nombre) ||
       null;
 
