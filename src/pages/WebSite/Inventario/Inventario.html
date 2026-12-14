@@ -164,6 +164,34 @@
                         </form>
                     </aside>
                 </section>
+
+                <section class="repuestos-flujos" id="seccion-movimientos-repuestos" hidden>
+                    <div class="repuestos-flujo-card">
+                        <h2>Entrega de repuestos</h2>
+                        <p class="flujo-ayuda">El despacho se asocia a una intervención activa y rebaja existencias de bodega.</p>
+                        <form id="form-entrega-repuesto" class="flujo-form">
+                            <label>Intervención activa
+                                <select id="entrega-intervencion" required><option value="">Selecciona una intervención…</option></select>
+                            </label>
+                            <p class="flujo-receptor" id="entrega-receptor">Técnico receptor: —</p>
+                            <label>Repuesto
+                                <select id="entrega-repuesto" required><option value="">Selecciona un repuesto…</option></select>
+                            </label>
+                            <p class="flujo-ayuda" id="entrega-stock">Stock disponible: —</p>
+                            <label>Cantidad entregada
+                                <input id="entrega-cantidad" type="number" min="0.001" step="0.001" required>
+                            </label>
+                            <p class="flujo-alerta" id="entrega-alerta" role="status" hidden></p>
+                            <p class="flujo-error" id="entrega-error" role="alert" hidden></p>
+                            <button class="btn-primary" id="btn-entregar-repuesto" type="submit">Registrar entrega</button>
+                        </form>
+                    </div>
+                    <div class="repuestos-flujo-card">
+                        <h2>Devoluciones pendientes</h2>
+                        <p class="flujo-ayuda">Registra solo lo recibido físicamente. Los artículos dañados se registran como merma.</p>
+                        <div id="lista-devoluciones-pendientes" class="lista-flujo"></div>
+                    </div>
+                </section>
             </div>
         </main>
     </div>

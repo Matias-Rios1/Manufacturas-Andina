@@ -26,6 +26,34 @@
     }
   ];
 
+  const MENU_TECNICO = [
+    { titulo: 'MI TRABAJO', items: [
+      { texto: 'Inicio técnico', href: '../PortalOperativo/PortalOperativo.html' },
+      { texto: 'Equipos', carpeta: 'Equipos', archivo: 'Equipos.html' },
+      { texto: 'Reportar falla', href: '../ReportarFallas/ReportarFallas.html' },
+      { texto: 'Mis avisos', carpeta: 'MisAvisos', archivo: 'MisAvisos.html' },
+      { texto: 'Órdenes e intervenciones', href: '../TrabajoTecnico/OrdenTrabajo.html' }
+    ] }
+  ];
+
+  const MENU_PRODUCCION = [
+    { titulo: 'MI TRABAJO', items: [
+      { texto: 'Inicio de producción', href: '../PortalOperativo/PortalOperativo.html' },
+      { texto: 'Equipos', carpeta: 'Equipos', archivo: 'Equipos.html' },
+      { texto: 'Reportar falla', href: '../ReportarFallas/ReportarFallas.html' },
+      { texto: 'Mis avisos', carpeta: 'MisAvisos', archivo: 'MisAvisos.html' }
+    ] }
+  ];
+
+  const MENU_BODEGA = [
+    { titulo: 'LOGÍSTICA', items: [
+      { texto: 'Inventario', carpeta: 'Inventario', archivo: 'Inventario.html' },
+      { texto: 'Equipos', carpeta: 'Equipos', archivo: 'Equipos.html' },
+      { texto: 'Reportar falla', href: '../ReportarFallas/ReportarFallas.html' },
+      { texto: 'Mis avisos', carpeta: 'MisAvisos', archivo: 'MisAvisos.html' }
+    ] }
+  ];
+
   const ETIQUETAS_ROL = {
     admin: 'Administrador',
     supervisor: 'Supervisor',
@@ -53,6 +81,13 @@
     .mt-sesion-rol{font-size:10px;color:#C4D0CE}
     .mt-sesion-btn{width:100%;padding:7px 10px;border:1px solid #48656C;border-radius:6px;background:transparent;color:#D5F66A;font-size:11px;font-weight:600;cursor:pointer;text-align:center;text-decoration:none;display:block}
     .mt-sesion-btn:hover{background:#142C32}
+    @media (max-width: 900px) {
+      body { flex-direction: column !important; }
+      body > .mt-sidebar { width:100%;height:auto;position:static;padding:14px; }
+      .mt-sidebar .mt-nav { flex-direction:row;flex-wrap:wrap; }
+      .mt-sidebar .mt-title { margin:12px 0 6px; }
+      .mt-sidebar .mt-sesion { margin-top:12px; }
+    }
   `;
 
   function escaparHtml(texto) {
@@ -69,6 +104,29 @@
     return partes.length >= 2 ? partes[partes.length - 2] : '';
   }
 
+  function menuParaPerfil(perfil) {
+    if (!perfil) return [];
+    if (perfil.rol === 'tecnico') return MENU_TECNICO;
+    if (perfil.rol === 'produccion') return MENU_PRODUCCION;
+    if (perfil.rol === 'bodega') return MENU_BODEGA;
+    return MENU;
+  }
+
+  function construirSecciones(perfil) {
+    const actual = carpetaActual();
+    return menuParaPerfil(perfil).map(function (s) {
+      const enlaces = s.items.map(function (it) {
+        const activo = it.carpeta === actual || Boolean(it.href && it.href.split('/')[1] === actual);
+        const clase = 'mt-item' + (activo ? ' activo' : '');
+        const marca = activo ? ' aria-current="page"' : '';
+        const href = it.href || ('../' + it.carpeta + '/' + it.archivo);
+        return '<a class="' + clase + '" href="' + escaparHtml(href) + '"' + marca + '>' +
+          ICONO + '<span>' + escaparHtml(it.texto) + '</span></a>';
+      }).join('');
+      return '<span class="mt-title">' + escaparHtml(s.titulo) + '</span><nav class="mt-nav">' + enlaces + '</nav>';
+    }).join('');
+  }
+
   function rutaLogin() {
     if (window.mantto && window.mantto.sesion && typeof window.mantto.sesion.rutaLogin === 'function') {
       return window.mantto.sesion.rutaLogin();
@@ -77,21 +135,12 @@
   }
 
   function construirMenu() {
-    const actual = carpetaActual();
-    const secciones = MENU.map(function (s) {
-      const enlaces = s.items.map(function (it) {
-        const clase = 'mt-item' + (it.carpeta === actual ? ' activo' : '');
-        const marca = it.carpeta === actual ? ' aria-current="page"' : '';
-        return '<a class="' + clase + '" href="../' + it.carpeta + '/' + it.archivo + '"' + marca + '>' +
-          ICONO + '<span>' + it.texto + '</span></a>';
-      }).join('');
-      return '<span class="mt-title">' + s.titulo + '</span><nav class="mt-nav">' + enlaces + '</nav>';
-    }).join('');
+    const perfil = window.mantto && window.mantto.perfilActual;
 
     return '<aside class="mt-sidebar" id="mt-sidebar">' +
       '<div class="mt-brand">MANTTO</div>' +
       '<span class="mt-sub">SUPERVISIÓN INDUSTRIAL</span>' +
-      secciones +
+      '<div id="mt-menu-secciones">' + construirSecciones(perfil) + '</div>' +
       '<div class="mt-sesion" id="mt-sesion">' +
         '<div class="mt-sesion-info">' +
           '<span class="mt-sesion-nombre">Verificando sesión…</span>' +
@@ -102,6 +151,9 @@
   }
 
   function actualizarSesion(perfil) {
+    const secciones = document.getElementById('mt-menu-secciones');
+    if (secciones) secciones.innerHTML = construirSecciones(perfil);
+
     const caja = document.getElementById('mt-sesion');
     if (!caja) return;
 

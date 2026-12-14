@@ -114,6 +114,7 @@
                                 <th>FECHA DE APERTURA</th>
                                 <th>RESOLUCIÓN</th>
                                 <th>ESTADO</th>
+                                <th>ACCIÓN</th>
                             </tr>
                         </thead>
                         <tbody id="cuerpo-ordenes"></tbody>
@@ -186,6 +187,20 @@
             <div class="mt-acciones">
                 <button type="button" class="btn btn-outline" id="o-cancelar">Cancelar</button>
                 <button type="submit" class="btn btn-primary" id="o-guardar">Crear orden</button>
+            </div>
+        </form>
+    </dialog>
+
+    <dialog id="dlg-asignacion" class="mt-dialogo" aria-labelledby="dlg-asignacion-titulo">
+        <form id="form-asignacion" novalidate>
+            <h3 id="dlg-asignacion-titulo">Asignar especialista</h3>
+            <p class="mt-ayuda" id="asignacion-contexto"></p>
+            <label>Especialistas activos con la especialidad requerida</label>
+            <div class="mt-checks" id="asignacion-tecnicos"></div>
+            <p class="mt-error" id="asignacion-error" role="alert" hidden></p>
+            <div class="mt-acciones">
+                <button type="button" class="btn btn-outline" id="asignacion-cancelar">Cancelar</button>
+                <button type="submit" class="btn btn-primary" id="asignacion-guardar">Asignar</button>
             </div>
         </form>
     </dialog>

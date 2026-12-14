@@ -640,7 +640,23 @@
   /* --------------------------- Navegación y SW --------------------------- */
 
   function irA(destino, parametros, reemplazar) {
-    const rutaBase = RUTAS_DESTINO[destino];
+    const rutasWeb = {
+      login: 'src/pages/WebSite/Login/login.html',
+      inicio: 'src/pages/WebSite/PortalOperativo/PortalOperativo.html',
+      escanear: 'src/pages/WebSite/Equipos/Equipos.html',
+      reportar: 'src/pages/WebSite/ReportarFallas/ReportarFallas.html',
+      orden: 'src/pages/WebSite/TrabajoTecnico/OrdenTrabajo.html'
+    };
+    const esWeb = window.location.pathname.toLowerCase().includes('/website/');
+    if (esWeb && destino === 'inicio') {
+      const perfil = window.mantto.perfilActual;
+      if (perfil && !['tecnico', 'produccion'].includes(perfil.rol)) {
+        rutasWeb.inicio = perfil.rol === 'bodega'
+          ? 'src/pages/WebSite/Inventario/Inventario.html'
+          : 'src/pages/WebSite/Dashboard/Dashboard.html';
+      }
+    }
+    const rutaBase = (esWeb && rutasWeb[destino]) || RUTAS_DESTINO[destino];
     if (!rutaBase || !sesionApi()) return;
 
     const consulta = parametros ? '?' + new URLSearchParams(parametros).toString() : '';

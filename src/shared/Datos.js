@@ -351,7 +351,7 @@
 
   // ---------- Avisos de anomalías (HU-2, HU-3) ----------
   async function listarAvisos(filtros) {
-    const { estado, reportadoPorId } = filtros || {};
+    const { estado, reportadoPorId, desde, hasta } = filtros || {};
     let q = db()
       .from('avisos')
       .select(
@@ -363,6 +363,8 @@
 
     if (estado) q = q.eq('estado', estado);
     if (reportadoPorId) q = q.eq('reportado_por_id', reportadoPorId);
+    if (desde) q = q.gte('reportado_en', desde);
+    if (hasta) q = q.lt('reportado_en', hasta);
 
     const { data, error } = await q;
     if (error) throw error;
@@ -670,6 +672,53 @@
     return vista;
   }
 
+  async function listarIntervencionesActivasRepuestos() {
+    const { data: intervenciones, error } = await db().from('intervenciones')
+      .select('id, orden_id, tecnico_id, iniciado_en, estado')
+      .in('estado', ['en_curso', 'pendiente_relevo'])
+      .order('iniciado_en', { ascending: false });
+    if (error) throw error;
+    const lista = intervenciones || [];
+    const ordenIds = Array.from(new Set(lista.map(function (item) { return item.orden_id; })));
+    const tecnicoIds = Array.from(new Set(lista.map(function (item) { return item.tecnico_id; })));
+    if (!lista.length) return [];
+
+    const [ordenesRes, tecnicosRes] = await Promise.all([
+      db().from('ordenes_trabajo')
+        .select('id, numero, estado, equipo_id, equipos(identificador, nombre)')
+        .in('id', ordenIds),
+      db().from('usuarios').select('id, nombre').in('id', tecnicoIds)
+    ]);
+    if (ordenesRes.error) throw ordenesRes.error;
+    if (tecnicosRes.error) throw tecnicosRes.error;
+    const ordenes = new Map((ordenesRes.data || []).map(function (item) { return [item.id, item]; }));
+    const tecnicos = new Map((tecnicosRes.data || []).map(function (item) { return [item.id, item]; }));
+    return lista.filter(function (item) { return ordenes.has(item.orden_id); }).map(function (item) {
+      return Object.assign({}, item, { orden: ordenes.get(item.orden_id), tecnico: tecnicos.get(item.tecnico_id) || null });
+    });
+  }
+
+  async function listarDevolucionesPendientes() {
+    const { data, error } = await db().from('v_devoluciones_pendientes')
+      .select('entrega_id, intervencion_id, repuesto_id, cantidad_entregada, cantidad_utilizada, cantidad_conciliada, cantidad_pendiente, costo_unitario')
+      .gt('cantidad_pendiente', 0)
+      .order('intervencion_id', { ascending: true });
+    if (error) throw error;
+    return data || [];
+  }
+
+  async function registrarMovimientoRepuesto(movimiento) {
+    const { data, error } = await db().from('movimientos_repuestos')
+      .insert(movimiento).select('*').single();
+    if (!error) return data;
+    if (error.code === '23505' && movimiento.client_id) {
+      const { data: existente, error: errorLectura } = await db().from('movimientos_repuestos')
+        .select('*').eq('client_id', movimiento.client_id).maybeSingle();
+      if (!errorLectura && existente) return existente;
+    }
+    throw error;
+  }
+
   // ---------- Dashboard y Reportes Analíticos (RPC) ----------
   async function resumenOperacion() {
     const { data, error } = await db().rpc('resumen_operacion');
@@ -760,6 +809,9 @@
     listarInventario: listarInventario,
     crearRepuesto: crearRepuesto,
     actualizarRepuesto: actualizarRepuesto,
+    listarIntervencionesActivasRepuestos: listarIntervencionesActivasRepuestos,
+    listarDevolucionesPendientes: listarDevolucionesPendientes,
+    registrarMovimientoRepuesto: registrarMovimientoRepuesto,
     resumenOperacion: resumenOperacion,
     reporteAnalitico: reporteAnalitico,
     listarUsuarios: listarUsuarios,

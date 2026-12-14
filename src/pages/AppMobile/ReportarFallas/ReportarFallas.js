@@ -243,8 +243,21 @@
   }
 
   function conectarEventos() {
+    const cambiarEquipoWeb = document.getElementById('cambiar-equipo-web');
+    if (cambiarEquipoWeb) {
+      cambiarEquipoWeb.addEventListener('click', function () {
+        fijarEquipo(null, false);
+        poblarSelectorEquipos();
+        dom.selectEquipo.focus();
+      });
+    }
+    const volverInicioWeb = document.getElementById('volver-inicio-web');
+    if (volverInicioWeb) {
+      volverInicioWeb.addEventListener('click', function () { M.irA('inicio'); });
+    }
     dom.btnVolver.addEventListener('click', function () {
-      if (window.history.length > 1) window.history.back();
+      if (!window.mantto.sesion.esContextoMovil()) M.irA('inicio');
+      else if (window.history.length > 1) window.history.back();
       else M.irA('inicio');
     });
 
@@ -369,5 +382,9 @@
     poblarSelectorEquipos();
   }
 
-  document.addEventListener('DOMContentLoaded', arrancar);
+  document.addEventListener('DOMContentLoaded', function () {
+    arrancar().catch(function (error) {
+      mostrarAlerta(window.mantto.datos.traducirError(error));
+    });
+  });
 })();

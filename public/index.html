@@ -148,10 +148,7 @@
             <button type="button" class="btn btn-outline" id="btn-logout">Cerrar sesión</button>
         </section>
 
-        <div class="primary-actions" id="primary-actions">
-            <a href="../src/pages/WebSite/Login/login.html" class="btn">Iniciar sesión</a>
-            <a href="../src/pages/AppMobile/InicioSesion/InicioSesion.html" class="btn btn-secondary">Acceso móvil</a>
-        </div>
+        <div class="primary-actions" id="primary-actions" hidden></div>
 
         <p class="status-text" id="status-text">Verificando estado de sesión…</p>
     </main>
@@ -189,27 +186,33 @@
                         sesionRol.textContent = S.etiquetaRol(perfil.rol);
                         sesionCard.hidden = false;
 
-                        const esOperacionTerreno = perfil.rol === 'tecnico' || perfil.rol === 'produccion';
-                        if (esOperacionTerreno) {
-                            acciones.innerHTML =
-                                '<a href="../src/pages/AppMobile/inicio/inicio.html" class="btn">Ir a la App Móvil</a>';
-                        } else {
+                        if (perfil.rol === 'admin') {
+                            acciones.hidden = false;
                             acciones.innerHTML =
                                 '<a href="../src/pages/WebSite/Dashboard/Dashboard.html" class="btn">Ir al Panel Web</a>' +
                                 '<a href="../src/pages/AppMobile/inicio/inicio.html" class="btn btn-secondary">Abrir Vista Móvil</a>';
+                            estado.textContent = 'Sesión activa. Elige la vista de trabajo.';
+                            return;
                         }
-                        estado.textContent = 'Sesión activa verificada.';
+
+                        estado.textContent = 'Sesión activa. Abriendo tu vista de trabajo…';
+                        window.location.replace(S.rutaInicioSegunRol(perfil));
                         return;
                     }
                 } catch (_err) {
-                    // Sin sesión o error de conexión: muestra ingreso estándar
+                    // Sin sesión o error de conexión: dirige al acceso según el dispositivo.
                 }
 
-                sesionCard.hidden = true;
-                acciones.innerHTML =
-                    '<a href="../src/pages/WebSite/Login/login.html" class="btn">Iniciar sesión</a>' +
-                    '<a href="../src/pages/AppMobile/InicioSesion/InicioSesion.html" class="btn btn-secondary">Acceso móvil</a>';
-                estado.textContent = 'Debes iniciar sesión con tu cuenta corporativa para continuar.';
+                const acceso = window.mantto.sesion.rutaLoginSegunDispositivo();
+                if (acceso) {
+                    estado.textContent = 'Abriendo el acceso correspondiente a este dispositivo…';
+                    window.location.replace(acceso);
+                } else {
+                    sesionCard.hidden = true;
+                    acciones.innerHTML =
+                        '<a href="../src/pages/WebSite/Login/login.html" class="btn">Iniciar sesión</a>';
+                    estado.textContent = 'Debes iniciar sesión con tu cuenta corporativa para continuar.';
+                }
             }
 
             document.addEventListener('DOMContentLoaded', iniciarPortada);
