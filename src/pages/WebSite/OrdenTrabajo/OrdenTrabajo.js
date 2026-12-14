@@ -273,33 +273,6 @@
     el.dialogo.showModal();
   }
 
-    campo('form-orden').reset();
-    campo('o-aviso').innerHTML = '<option value="">Sin aviso: orden directa</option>' +
-      catalogos.avisos.map(function (a) {
-        const e = a.equipos || {};
-        return '<option value="' + esc(a.id) + '">' +
-          esc((e.identificador || '') + ' · ' + etiquetaFalla(a.tipo_falla) + ' · ' + ui.fechaHora(a.reportado_en)) +
-          '</option>';
-      }).join('');
-
-    campo('o-equipo').innerHTML = catalogos.equipos.map(function (e) {
-      const marcaDetenido = e.estado === 'fuera_de_servicio' ? ' (Fuera de servicio)' : '';
-      return '<option value="' + esc(e.id) + '">' + esc(e.identificador + ' · ' + e.nombre + marcaDetenido) + '</option>';
-    }).join('');
-
-    campo('o-especialidad').innerHTML = catalogos.especialidades.map(function (e) {
-      return '<option value="' + esc(e.nombre) + '">' + esc(e.etiqueta || e.nombre) + '</option>';
-    }).join('');
-
-    dibujarTecnicos();
-    sincronizarPrioridad();
-
-    if (!catalogos.equipos.length) {
-      mostrarErrorOrden('No hay equipos registrados: registra uno antes de crear una orden.');
-    }
-    el.dialogo.showModal();
-  }
-
   function alElegirAviso() {
     const aviso = catalogos.avisos.find(function (a) { return a.id === campo('o-aviso').value; });
     if (!aviso) {
