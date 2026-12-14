@@ -617,6 +617,11 @@ body {
 .tramo-item { margin: 8px 0; padding-left: 12px; border-left: 3px solid var(--accent-lime); }
 .intervencion-conflicto { border-left-color: #d28b00; background: #fff8e5; padding: 12px; border-radius: 8px; }
 .intervencion-estado-local { color: #806000; font-weight: 600; }
+.repuesto-consumo { display: grid; gap: 8px; padding: 10px 0; border-top: 1px solid var(--border-color); }
+.repuesto-consumo .intervencion-form { grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
+.repuesto-consumo .intervencion-form label { min-width: 0; }
+.repuesto-consumo button:disabled { opacity: .55; }
+.movimiento-local { color: #806000; font-weight: 600; }
 
 @media (min-width: 640px) {
     body {

@@ -31,6 +31,7 @@
   let paginaActual = 1;
   let perfil = null;
   let catalogos = { equipos: [], tecnicos: [], especialidades: [], avisos: [] };
+  let ordenEnAsignacionId = null;
 
   const el = {
     periodo: document.getElementById('f-periodo'),
@@ -41,7 +42,8 @@
     conteo: document.getElementById('conteo-resultados'),
     resumen: document.getElementById('resumen-ordenes'),
     paginacion: document.getElementById('paginacion-ordenes'),
-    dialogo: document.getElementById('dlg-orden')
+    dialogo: document.getElementById('dlg-orden'),
+    dialogoAsignacion: document.getElementById('dlg-asignacion')
   };
 
   function campo(id) { return document.getElementById(id); }
@@ -62,6 +64,10 @@
     return (o.orden_tecnicos || [])
       .map(function (t) { return t.usuarios && t.usuarios.nombre; })
       .filter(Boolean);
+  }
+
+  function tieneEspecialistasAsignados(o) {
+    return Boolean(o.tecnico_id) || Boolean(o.orden_tecnicos && o.orden_tecnicos.length);
   }
 
   /* ------------------------------ Indicadores ------------------------------ */
@@ -121,6 +127,9 @@
     const e = o.equipos || {};
     const estado = estadoVisible(o);
     const tecnicos = tecnicosDe(o);
+    const accion = tieneEspecialistasAsignados(o)
+      ? '<span class="mt-ayuda">—</span>'
+      : '<button type="button" class="btn btn-outline" data-asignar-orden="' + esc(o.id) + '">Asignar</button>';
     const resolucion = o.estado === 'completada' && o.completada_en
       ? ui.duracion((new Date(o.completada_en) - new Date(o.creada_en)) / 3600000)
       : (estado.resolucion || '—');
@@ -131,6 +140,7 @@
       '<td>' + esc(ui.fechaHora(o.creada_en)) + '</td>' +
       '<td>' + esc(resolucion) + '</td>' +
       '<td><span class="status ' + estado.clase + '">' + esc(estado.texto) + '</span></td>' +
+      '<td>' + accion + '</td>' +
       '</tr>';
   }
 
@@ -140,7 +150,7 @@
     const pagina = visibles.slice((paginaActual - 1) * TAMANO_PAGINA, paginaActual * TAMANO_PAGINA);
     el.cuerpo.innerHTML = pagina.length
       ? pagina.map(filaHtml).join('')
-      : '<tr><td colspan="6" class="mt-vacio">No hay órdenes para los filtros aplicados.</td></tr>';
+      : '<tr><td colspan="7" class="mt-vacio">No hay órdenes para los filtros aplicados.</td></tr>';
     el.conteo.textContent = visibles.length + (visibles.length === 1 ? ' resultado' : ' resultados');
     el.resumen.textContent = 'Mostrando ' + pagina.length + ' de ' + visibles.length + ' órdenes';
     ui.paginacion(el.paginacion, paginaActual, totalPaginas, function (n) { paginaActual = n; dibujarTabla(); });
@@ -273,33 +283,6 @@
     el.dialogo.showModal();
   }
 
-    campo('form-orden').reset();
-    campo('o-aviso').innerHTML = '<option value="">Sin aviso: orden directa</option>' +
-      catalogos.avisos.map(function (a) {
-        const e = a.equipos || {};
-        return '<option value="' + esc(a.id) + '">' +
-          esc((e.identificador || '') + ' · ' + etiquetaFalla(a.tipo_falla) + ' · ' + ui.fechaHora(a.reportado_en)) +
-          '</option>';
-      }).join('');
-
-    campo('o-equipo').innerHTML = catalogos.equipos.map(function (e) {
-      const marcaDetenido = e.estado === 'fuera_de_servicio' ? ' (Fuera de servicio)' : '';
-      return '<option value="' + esc(e.id) + '">' + esc(e.identificador + ' · ' + e.nombre + marcaDetenido) + '</option>';
-    }).join('');
-
-    campo('o-especialidad').innerHTML = catalogos.especialidades.map(function (e) {
-      return '<option value="' + esc(e.nombre) + '">' + esc(e.etiqueta || e.nombre) + '</option>';
-    }).join('');
-
-    dibujarTecnicos();
-    sincronizarPrioridad();
-
-    if (!catalogos.equipos.length) {
-      mostrarErrorOrden('No hay equipos registrados: registra uno antes de crear una orden.');
-    }
-    el.dialogo.showModal();
-  }
-
   function alElegirAviso() {
     const aviso = catalogos.avisos.find(function (a) { return a.id === campo('o-aviso').value; });
     if (!aviso) {
@@ -366,6 +349,85 @@
     }
   }
 
+  async function abrirDialogoAsignacion(ordenId) {
+    const orden = ordenes.find(function (o) { return o.id === ordenId; });
+    if (!orden) {
+      ui.aviso('No se encontró la orden. Actualiza la lista e inténtalo otra vez.');
+      return;
+    }
+    if (tieneEspecialistasAsignados(orden)) {
+      ui.aviso('Esta orden ya tiene un especialista asignado.');
+      return;
+    }
+
+    campo('asignacion-error').hidden = true;
+    campo('asignacion-error').textContent = '';
+    campo('asignacion-guardar').disabled = true;
+    campo('asignacion-tecnicos').textContent = 'Cargando especialistas…';
+    try {
+      await cargarCatalogos();
+    } catch (error) {
+      ui.aviso('No se pudieron cargar los especialistas: ' + ui.mensajeError(error));
+      return;
+    }
+
+    const aptos = catalogos.tecnicos.filter(function (t) {
+      return (t.usuario_especialidades || []).some(function (x) {
+        return x.especialidades && x.especialidades.nombre === orden.especialidad_requerida;
+      });
+    });
+    campo('asignacion-contexto').textContent =
+      'OT ' + ui.codigoOT(orden) + ' · ' + (orden.especialidad_requerida || 'sin especialidad indicada') +
+      ' · Estado: ' + estadoVisible(orden).texto;
+    campo('asignacion-tecnicos').innerHTML = aptos.length
+      ? aptos.map(function (t) {
+        return '<label><input type="checkbox" value="' + esc(t.id) + '"> ' + esc(t.nombre) + '</label>';
+      }).join('')
+      : '<span class="mt-ayuda">Ningún especialista activo tiene la especialidad requerida.</span>';
+    campo('asignacion-guardar').disabled = aptos.length === 0;
+    ordenEnAsignacionId = orden.id;
+    el.dialogoAsignacion.showModal();
+  }
+
+  async function guardarAsignacion(evento) {
+    evento.preventDefault();
+    const errorEl = campo('asignacion-error');
+    errorEl.textContent = '';
+    errorEl.hidden = true;
+
+    const orden = ordenes.find(function (o) { return o.id === ordenEnAsignacionId; });
+    if (!orden || tieneEspecialistasAsignados(orden)) {
+      errorEl.textContent = 'La orden ya no está disponible para asignación. Actualiza la lista.';
+      errorEl.hidden = false;
+      return;
+    }
+    const ids = Array.from(campo('asignacion-tecnicos').querySelectorAll('input:checked'))
+      .map(function (input) { return input.value; });
+    if (!ids.length) {
+      errorEl.textContent = 'Selecciona al menos un especialista.';
+      errorEl.hidden = false;
+      return;
+    }
+
+    const boton = campo('asignacion-guardar');
+    boton.disabled = true;
+    try {
+      await datos.asignarTecnicosOrden(orden.id, ids);
+      el.dialogoAsignacion.close();
+      try {
+        await cargar();
+        ui.aviso((ids.length === 1 ? 'Especialista asignado a la OT ' : 'Especialistas asignados a la OT ') + ui.codigoOT(orden) + '.');
+      } catch (error) {
+        ui.aviso('Especialista asignado, pero no se pudo actualizar la lista: ' + ui.mensajeError(error));
+      }
+    } catch (error) {
+      errorEl.textContent = 'No se pudo asignar el especialista: ' + ui.mensajeError(error);
+      errorEl.hidden = false;
+    } finally {
+      boton.disabled = false;
+    }
+  }
+
   /* --------------------------------- Inicio --------------------------------- */
 
   ui.iniciar(async function (p) {
@@ -403,6 +465,14 @@
     campo('o-especialidad').addEventListener('change', dibujarTecnicos);
     campo('o-cancelar').addEventListener('click', function () { el.dialogo.close(); });
     campo('form-orden').addEventListener('submit', guardarOrden);
+    campo('form-asignacion').addEventListener('submit', guardarAsignacion);
+    campo('asignacion-cancelar').addEventListener('click', function () {
+      el.dialogoAsignacion.close();
+    });
+    el.cuerpo.addEventListener('click', function (evento) {
+      const boton = evento.target.closest('[data-asignar-orden]');
+      if (boton) abrirDialogoAsignacion(boton.dataset.asignarOrden);
+    });
 
     await cargar();
     if (ui.parametro('nueva')) abrirDialogo();

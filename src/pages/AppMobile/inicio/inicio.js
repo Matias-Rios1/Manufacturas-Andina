@@ -97,7 +97,7 @@
       dom.cuentaEspecialidades.hidden = true;
     }
 
-    const puedeVerWeb = perfil.rol !== 'tecnico' && perfil.rol !== 'produccion';
+    const puedeVerWeb = perfil.rol === 'admin';
     dom.linkPanelWeb.hidden = !puedeVerWeb;
   }
 

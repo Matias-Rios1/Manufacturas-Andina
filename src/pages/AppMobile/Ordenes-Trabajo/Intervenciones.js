@@ -119,6 +119,157 @@
     return leerCache(ordenId);
   }
 
+  function claveCacheMovimientos(intervencionId) {
+    return 'mantto_movimientos_repuestos:' + intervencionId;
+  }
+
+  async function listarMovimientos(intervencionId) {
+    const clave = claveCacheMovimientos(intervencionId);
+    if (navigator.onLine !== false && db) {
+      try {
+        const { data, error } = await db.from('movimientos_repuestos')
+          .select('id, client_id, intervencion_id, repuesto_id, tipo, movimiento_origen_id, cantidad, costo_unitario, tecnico_receptor_id, registrado_en, repuestos(sku, nombre, unidad)')
+          .eq('intervencion_id', intervencionId)
+          .order('registrado_en', { ascending: true });
+        if (error) throw error;
+        localStorage.setItem(clave, JSON.stringify(data || []));
+        return data || [];
+      } catch (_err) { /* Usa la última lectura local disponible. */ }
+    }
+    try { return JSON.parse(localStorage.getItem(clave) || '[]'); }
+    catch (_err) { return []; }
+  }
+
+  async function listarCatalogoRepuestos() {
+    const clave = 'mantto_catalogo_repuestos';
+    if (navigator.onLine !== false && db) {
+      try {
+        const { data, error } = await db.from('repuestos')
+          .select('id, sku, nombre, unidad, costo_unitario')
+          .order('nombre', { ascending: true });
+        if (error) throw error;
+        const paquete = { datos: data || [], sincronizado_en: new Date().toISOString() };
+        localStorage.setItem(clave, JSON.stringify(paquete));
+        return paquete;
+      } catch (_err) { /* Conserva el catálogo sincronizado. */ }
+    }
+    try { return JSON.parse(localStorage.getItem(clave) || '{"datos":[]}'); }
+    catch (_err) { return { datos: [] }; }
+  }
+
+  async function costoConsumidoEquipo(equipoId) {
+    const clave = 'mantto_costo_repuestos_equipo:' + equipoId;
+    if (navigator.onLine !== false && db) {
+      try {
+        const { data: ordenes, error: errorOrdenes } = await db.from('ordenes_trabajo')
+          .select('id').eq('equipo_id', equipoId);
+        if (errorOrdenes) throw errorOrdenes;
+        const ordenIds = (ordenes || []).map(function (item) { return item.id; });
+        if (!ordenIds.length) return 0;
+        const { data: intervenciones, error: errorIntervenciones } = await db.from('intervenciones')
+          .select('id').in('orden_id', ordenIds);
+        if (errorIntervenciones) throw errorIntervenciones;
+        const intervencionIds = (intervenciones || []).map(function (item) { return item.id; });
+        if (!intervencionIds.length) return 0;
+        const { data: movimientos, error: errorMovimientos } = await db.from('movimientos_repuestos')
+          .select('tipo, cantidad, costo_unitario').in('intervencion_id', intervencionIds)
+          .in('tipo', ['CONSUMO_DESPACHADO', 'CONSUMO_TERRENO']);
+        if (errorMovimientos) throw errorMovimientos;
+        const total = (movimientos || []).reduce(function (suma, movimiento) {
+          return suma + Number(movimiento.cantidad || 0) * Number(movimiento.costo_unitario || 0);
+        }, 0);
+        localStorage.setItem(clave, JSON.stringify({ total: total, sincronizado_en: new Date().toISOString() }));
+        return total;
+      } catch (_err) { /* Usa el último total sincronizado del equipo. */ }
+    }
+    try {
+      const paquete = JSON.parse(localStorage.getItem(clave) || '{"total":0}');
+      return Number(paquete.total) || 0;
+    } catch (_err) { return 0; }
+  }
+
+  async function insertarMovimiento(payload) {
+    const { data, error } = await db.from('movimientos_repuestos')
+      .insert(payload).select('id, client_id').single();
+    if (!error) return data;
+    if (error.code === '23505') {
+      const { data: existente, error: errorLectura } = await db.from('movimientos_repuestos')
+        .select('id, client_id').eq('client_id', payload.client_id).maybeSingle();
+      if (!errorLectura && existente) return existente;
+    }
+    throw error;
+  }
+
+  function moneda(valor) {
+    return new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP', minimumFractionDigits: 0, maximumFractionDigits: 2 })
+      .format(Number(valor) || 0);
+  }
+
+  function htmlMovimientos(intervencion, movimientos, catalogo, eventosLocales, puedeRegistrar, totalEquipo) {
+    const entregas = movimientos.filter(function (movimiento) { return movimiento.tipo === 'ENTREGA_BODEGA'; });
+    const consumos = movimientos.filter(function (movimiento) {
+      return movimiento.tipo === 'CONSUMO_DESPACHADO' || movimiento.tipo === 'CONSUMO_TERRENO';
+    });
+    const costoTotal = consumos.reduce(function (suma, movimiento) {
+      return suma + Number(movimiento.cantidad || 0) * Number(movimiento.costo_unitario || 0);
+    }, 0);
+    let html = '<div class="repuestos-intervencion"><strong>Repuestos y costos</strong>';
+    if (entregas.length) {
+      html += entregas.map(function (entrega) {
+        const relacionados = movimientos.filter(function (movimiento) {
+          return movimiento.movimiento_origen_id === entrega.id;
+        });
+        const utilizados = relacionados.filter(function (movimiento) { return movimiento.tipo === 'CONSUMO_DESPACHADO'; })
+          .reduce(function (suma, movimiento) { return suma + Number(movimiento.cantidad || 0); }, 0);
+        const conciliado = relacionados.filter(function (movimiento) {
+          return movimiento.tipo === 'DEVOLUCION_RECIBIDA' || movimiento.tipo === 'MERMA';
+        }).reduce(function (suma, movimiento) { return suma + Number(movimiento.cantidad || 0); }, 0);
+        const saldo = Math.max(0, Number(entrega.cantidad) - utilizados - conciliado);
+        const repuesto = entrega.repuestos || {};
+        const etiqueta = (repuesto.sku || '') + ' · ' + (repuesto.nombre || 'Repuesto');
+        return '<div class="repuesto-consumo"><div><strong>' + M.ui.esc(etiqueta) + '</strong>' +
+          '<div class="intervencion-meta">Entregado: ' + M.ui.esc(String(entrega.cantidad)) + ' · Utilizado: ' +
+          M.ui.esc(String(utilizados)) + ' · Pendiente de bodega: ' + M.ui.esc(String(saldo)) + ' ' +
+          M.ui.esc(repuesto.unidad || '') + ' · Despachado ' + M.ui.esc(fechaLegible(entrega.registrado_en)) +
+          ' · Subtotal utilizado ' + M.ui.esc(moneda(utilizados * Number(entrega.costo_unitario))) +
+          ' · Valor entregado ' + M.ui.esc(moneda(Number(entrega.cantidad) * Number(entrega.costo_unitario))) + '</div></div>' +
+          (puedeRegistrar && saldo > 0 ? '<form class="intervencion-form" data-form="consumo-despachado" data-intervencion="' + intervencion.id + '" data-origen="' + entrega.id + '" data-repuesto="' + entrega.repuesto_id + '" data-costo="' + entrega.costo_unitario + '">' +
+            '<label>Cantidad utilizada<input name="cantidad" type="number" min="0.001" max="' + saldo + '" step="0.001" required></label>' +
+            '<button class="intervencion-btn" type="submit">Registrar uso</button></form>' : '') + '</div>';
+      }).join('');
+    } else {
+      html += '<p class="intervencion-meta">Bodega aún no registra entregas para esta intervención.</p>';
+    }
+    if (puedeRegistrar && catalogo.datos.length) {
+      html += '<form class="intervencion-form" data-form="consumo-terreno" data-intervencion="' + intervencion.id + '">' +
+        '<label>Repuesto menor de stock de terreno<select name="repuesto_id" required><option value="">Selecciona un repuesto sincronizado…</option>' +
+        catalogo.datos.map(function (repuesto) {
+          return '<option value="' + M.ui.esc(repuesto.id) + '" data-costo="' + M.ui.esc(String(repuesto.costo_unitario == null ? '' : repuesto.costo_unitario)) + '">' +
+            M.ui.esc(repuesto.sku + ' · ' + repuesto.nombre + (repuesto.unidad ? ' (' + repuesto.unidad + ')' : '')) + '</option>';
+        }).join('') + '</select></label>' +
+        '<label>Cantidad utilizada<input name="cantidad" type="number" min="0.001" step="0.001" required></label>' +
+        '<button class="intervencion-btn" type="submit">Registrar consumo de terreno</button>' +
+        '<p class="intervencion-meta">El consumo queda asociado a la intervención y su costo. No descuenta stock de bodega.</p></form>';
+    } else if (puedeRegistrar) {
+      html += '<p class="intervencion-meta">Sin catálogo de repuestos sincronizado. Conéctate para actualizarlo antes de registrar consumo de terreno.</p>';
+    }
+    if (eventosLocales.length) {
+      html += '<p class="movimiento-local">' + eventosLocales.length + ' movimiento(s) pendiente(s) de sincronización.</p>';
+    }
+    html += '<div class="intervencion-meta">Costo consumido en esta intervención: ' + M.ui.esc(moneda(costoTotal)) +
+      ' · Acumulado del equipo: ' + M.ui.esc(moneda(totalEquipo)) + '</div>';
+    html += movimientos.filter(function (movimiento) {
+      return movimiento.tipo === 'CONSUMO_TERRENO' || movimiento.tipo === 'DEVOLUCION_RECIBIDA' || movimiento.tipo === 'MERMA';
+    }).map(function (movimiento) {
+      const repuesto = movimiento.repuestos || {};
+      const nombres = { CONSUMO_TERRENO: 'Consumo de terreno', DEVOLUCION_RECIBIDA: 'Devolución recibida por bodega', MERMA: 'Merma' };
+      return '<div class="intervencion-meta">' + M.ui.esc(nombres[movimiento.tipo] || movimiento.tipo) + ' · ' +
+        M.ui.esc(repuesto.sku || repuesto.nombre || 'Repuesto') + ' · ' + M.ui.esc(String(movimiento.cantidad)) + ' · ' +
+        M.ui.esc(moneda(Number(movimiento.cantidad) * Number(movimiento.costo_unitario))) + '</div>';
+    }).join('');
+    return html + '</div>';
+  }
+
   async function obtenerColaOrden(ordenId) {
     const eventos = await cola.listar();
     return eventos.filter(function (evento) { return evento.orden_id === ordenId; });
@@ -221,6 +372,8 @@
               continue;
             }
             await ejecutarTransicion(evento);
+          } else if (evento.tipo === 'registrar_movimiento_repuesto') {
+            await insertarMovimiento(evento.payload);
           } else if (evento.tipo === 'accion_conflicto') {
             const { error } = await db.rpc('registrar_accion_conflicto_tramo', {
               p_tramo_id: evento.tramo_id,
@@ -345,6 +498,16 @@
       return Object.assign({}, item.payload, { local_pendiente: true, intervencion_tramos: [] });
     });
     const lista = intervenciones.concat(pendientesLocal);
+    const catalogo = await listarCatalogoRepuestos();
+    const totalEquipo = orden.equipo_id ? await costoConsumidoEquipo(orden.equipo_id) : 0;
+    const movimientosPorIntervencion = {};
+    await Promise.all(lista.map(async function (item) {
+      movimientosPorIntervencion[item.id] = await listarMovimientos(item.id);
+    }));
+    const colaRepuestos = colaOrden.filter(function (item) {
+      return item.tipo === 'registrar_movimiento_repuesto' &&
+        (item.estado_local === 'pendiente' || item.estado_local === 'retenido_conflicto');
+    });
     const activo = colaOrden.find(function (item) { return item.tipo === 'tramo_local' && item.estado_local === 'en_curso_local'; });
     const eventosPendientes = colaOrden.filter(function (item) {
       return item.estado_local === 'pendiente' || item.estado_local === 'retenido_conflicto';
@@ -373,9 +536,17 @@
     html += lista.map(function (item) {
       const tramos = item.intervencion_tramos || [];
       const estado = item.local_pendiente ? 'Pendiente de sincronización' : (item.estado || '');
+      const puedeRegistrar = datos.perfil.rol === 'tecnico' &&
+        (item.local_pendiente || item.estado === 'en_curso' || item.estado === 'pendiente_relevo') &&
+        !colaOrden.some(function (evento) {
+          return evento.intervencion_id === item.id &&
+            (evento.estado_local === 'conflicto' || evento.estado_local === 'revision');
+        });
+      const eventosItem = colaRepuestos.filter(function (evento) { return evento.intervencion_id === item.id; });
       return '<div class="intervencion-item"><strong>Intervención</strong> · ' + fechaLegible(item.iniciado_en) +
         '<div class="intervencion-meta">' + estado + (item.local_pendiente ? ' · local' : '') + '</div>' +
-        '<div>' + M.ui.esc(item.descripcion || '') + '</div>' + tramos.map(htmlTramo).join('') + '</div>';
+        '<div>' + M.ui.esc(item.descripcion || '') + '</div>' + tramos.map(htmlTramo).join('') +
+        htmlMovimientos(item, movimientosPorIntervencion[item.id] || [], catalogo, eventosItem, puedeRegistrar, totalEquipo) + '</div>';
     }).join('');
 
     if (!html) html = '<p>No hay intervención registrada para esta orden.</p>';
@@ -466,8 +637,53 @@
           await iniciarIntervencion(contexto.orden, contexto.perfil, '', valores.get('turno'), formulario.dataset.intervencion);
         } else if (formulario.dataset.form === 'cierre') {
           await guardarCierre(formulario);
+        } else if (formulario.dataset.form === 'consumo-despachado' || formulario.dataset.form === 'consumo-terreno') {
+          const valores = new FormData(formulario);
+          const cantidad = Number(valores.get('cantidad'));
+          const esDespachado = formulario.dataset.form === 'consumo-despachado';
+          const repuestoId = esDespachado ? formulario.dataset.repuesto : String(valores.get('repuesto_id') || '');
+          const opcion = !esDespachado && formulario.querySelector('[name="repuesto_id"] option:checked');
+          const costoBruto = esDespachado ? formulario.dataset.costo : (opcion && opcion.dataset.costo);
+          const costo = costoBruto == null || costoBruto === '' ? NaN : Number(costoBruto);
+          if (!Number.isFinite(cantidad) || cantidad <= 0 || !repuestoId) {
+            M.ui.aviso('Selecciona un repuesto e ingresa una cantidad mayor que cero.');
+            return;
+          }
+          if (!Number.isFinite(costo) || costo < 0) {
+            M.ui.aviso('El repuesto no tiene un costo unitario sincronizado.');
+            return;
+          }
+          const payload = {
+            client_id: uid(),
+            intervencion_id: formulario.dataset.intervencion,
+            repuesto_id: repuestoId,
+            tipo: esDespachado ? 'CONSUMO_DESPACHADO' : 'CONSUMO_TERRENO',
+            movimiento_origen_id: esDespachado ? formulario.dataset.origen : null,
+            cantidad: cantidad,
+            costo_unitario: costo,
+            tecnico_receptor_id: contexto.perfil.id,
+            registrado_por: contexto.perfil.id
+          };
+          try {
+            if (navigator.onLine === false || !db) throw new Error('offline');
+            await insertarMovimiento(payload);
+            M.ui.aviso('Consumo registrado en la intervención.');
+          } catch (error) {
+            if (navigator.onLine === false || /failed to fetch|network|offline/i.test(String(error && error.message || error))) {
+              await cola.agregar({
+                tipo: 'registrar_movimiento_repuesto',
+                orden_id: contexto.orden.id,
+                intervencion_id: payload.intervencion_id,
+                payload: payload
+              });
+              M.ui.aviso('Consumo guardado localmente; se sincronizará al recuperar conexión.');
+            } else {
+              throw error;
+            }
+          }
+          await pintar(contexto);
         }
-      } catch (error) { M.ui.aviso(M.datos.traducirError(error)); }
+      } catch (error) { M.ui.aviso(window.mantto.datos.traducirError(error)); }
     });
     contenido.addEventListener('change', function (evento) {
       if (evento.target.name !== 'transicion') return;

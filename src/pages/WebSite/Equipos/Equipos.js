@@ -653,7 +653,7 @@
   /* --------------------------------- Inicio --------------------------------- */
 
   ui.iniciar(async function (perfil) {
-    puedeEditar = Boolean(perfil && (perfil.rol === 'supervisor' || perfil.rol === 'admin'));
+    puedeEditar = Boolean(perfil && (perfil.rol === 'supervisor' || perfil.rol === 'admin' || perfil.rol === 'jefatura'));
     if (!puedeEditar) {
       el.btnRegistrar.hidden = true;
       el.btnImportar.hidden = true;
@@ -679,5 +679,5 @@
 
     const inicial = equiposFiltrados()[0];
     if (inicial) abrirPanel('editar', inicial, true);
-  }, ['supervisor', 'admin'], 'equipos');
+  }, ['supervisor', 'admin', 'tecnico', 'produccion', 'bodega'], 'equipos');
 })();
