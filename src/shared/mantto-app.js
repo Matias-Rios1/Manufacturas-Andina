@@ -10,8 +10,9 @@
   const PREFIJO_CACHE = 'mantto_cache_v1:';
   const CLAVE_COLA_META = 'cola_avisos_meta';
   const IDB_NOMBRE = 'mantto_offline_db';
-  const IDB_VERSION = 1;
+  const IDB_VERSION = 2;
   const IDB_STORE = 'cola_avisos';
+  const IDB_STORE_INTERVENCIONES = 'cola_intervenciones';
 
   const CFG = {
     PLANTA: 'Planta Norte',
@@ -223,6 +224,12 @@
         if (!base.objectStoreNames.contains(IDB_STORE)) {
           base.createObjectStore(IDB_STORE, { keyPath: 'idLocal' });
         }
+        if (!base.objectStoreNames.contains(IDB_STORE_INTERVENCIONES)) {
+          base.createObjectStore(IDB_STORE_INTERVENCIONES, {
+            keyPath: 'secuencia',
+            autoIncrement: true
+          });
+        }
       };
       req.onsuccess = function () { resolve(req.result); };
       req.onerror = function () { reject(req.error); };
@@ -261,6 +268,69 @@
       tx.onerror = function () { reject(tx.error); };
     });
   }
+
+  async function idbAgregarEventoIntervencion(evento) {
+    const base = await abrirIDB();
+    if (!base) throw new Error('IndexedDB no está disponible en este dispositivo.');
+    return new Promise(function (resolve, reject) {
+      const tx = base.transaction(IDB_STORE_INTERVENCIONES, 'readwrite');
+      const req = tx.objectStore(IDB_STORE_INTERVENCIONES).add(evento);
+      let secuencia = null;
+      req.onsuccess = function () { secuencia = req.result; };
+      tx.oncomplete = function () { resolve(secuencia); };
+      tx.onerror = function () { reject(tx.error || req.error); };
+    });
+  }
+
+  async function idbListarEventosIntervencion() {
+    const base = await abrirIDB();
+    if (!base) return [];
+    return new Promise(function (resolve, reject) {
+      const tx = base.transaction(IDB_STORE_INTERVENCIONES, 'readonly');
+      const req = tx.objectStore(IDB_STORE_INTERVENCIONES).getAll();
+      req.onsuccess = function () {
+        resolve((req.result || []).sort(function (a, b) { return a.secuencia - b.secuencia; }));
+      };
+      req.onerror = function () { reject(req.error); };
+    });
+  }
+
+  async function idbActualizarEventoIntervencion(evento) {
+    const base = await abrirIDB();
+    if (!base) throw new Error('IndexedDB no está disponible en este dispositivo.');
+    return new Promise(function (resolve, reject) {
+      const tx = base.transaction(IDB_STORE_INTERVENCIONES, 'readwrite');
+      tx.objectStore(IDB_STORE_INTERVENCIONES).put(evento);
+      tx.oncomplete = function () { resolve(true); };
+      tx.onerror = function () { reject(tx.error); };
+    });
+  }
+
+  async function idbEliminarEventoIntervencion(secuencia) {
+    const base = await abrirIDB();
+    if (!base) return;
+    return new Promise(function (resolve, reject) {
+      const tx = base.transaction(IDB_STORE_INTERVENCIONES, 'readwrite');
+      tx.objectStore(IDB_STORE_INTERVENCIONES).delete(secuencia);
+      tx.oncomplete = function () { resolve(); };
+      tx.onerror = function () { reject(tx.error); };
+    });
+  }
+
+  const colaIntervenciones = {
+    agregar: async function (evento) {
+      const ahora = new Date().toISOString();
+      const secuencia = await idbAgregarEventoIntervencion(Object.assign({
+        estado_local: 'pendiente',
+        creado_en_local: ahora
+      }, evento));
+      window.dispatchEvent(new CustomEvent('mantto:cola-intervenciones'));
+      return secuencia;
+    },
+    listar: idbListarEventosIntervencion,
+    actualizar: idbActualizarEventoIntervencion,
+    eliminar: idbEliminarEventoIntervencion
+  };
 
   function leerColaMeta() {
     const lista = cache.leer(CLAVE_COLA_META);
@@ -633,6 +703,7 @@
     registrarSW: registrarSW,
     cache: cache,
     cola: cola,
+    colaIntervenciones: colaIntervenciones,
     datos: datos,
     ui: {
       esc: esc,
