@@ -206,8 +206,11 @@
   }
 
   function htmlMovimientos(intervencion, movimientos, catalogo, eventosLocales, puedeRegistrar, totalEquipo) {
+    const pendientes = eventosLocales.map(function (evento) { return evento.payload; }).filter(function (payload) {
+      return payload && !movimientos.some(function (movimiento) { return movimiento.client_id === payload.client_id; });
+    });
     const entregas = movimientos.filter(function (movimiento) { return movimiento.tipo === 'ENTREGA_BODEGA'; });
-    const consumos = movimientos.filter(function (movimiento) {
+    const consumos = movimientos.concat(pendientes).filter(function (movimiento) {
       return movimiento.tipo === 'CONSUMO_DESPACHADO' || movimiento.tipo === 'CONSUMO_TERRENO';
     });
     const costoTotal = consumos.reduce(function (suma, movimiento) {
@@ -216,7 +219,7 @@
     let html = '<div class="repuestos-intervencion"><strong>Repuestos y costos</strong>';
     if (entregas.length) {
       html += entregas.map(function (entrega) {
-        const relacionados = movimientos.filter(function (movimiento) {
+        const relacionados = movimientos.concat(pendientes).filter(function (movimiento) {
           return movimiento.movimiento_origen_id === entrega.id;
         });
         const utilizados = relacionados.filter(function (movimiento) { return movimiento.tipo === 'CONSUMO_DESPACHADO'; })
@@ -253,11 +256,11 @@
     } else if (puedeRegistrar) {
       html += '<p class="intervencion-meta">Sin catálogo de repuestos sincronizado. Conéctate para actualizarlo antes de registrar consumo de terreno.</p>';
     }
-    if (eventosLocales.length) {
-      html += '<p class="movimiento-local">' + eventosLocales.length + ' movimiento(s) pendiente(s) de sincronización.</p>';
+    if (pendientes.length) {
+      html += '<p class="movimiento-local">' + pendientes.length + ' consumo(s) local(es) pendiente(s) de sincronización. Los costos y saldos de esta intervención incluyen estos registros provisionales.</p>';
     }
     html += '<div class="intervencion-meta">Costo consumido en esta intervención: ' + M.ui.esc(moneda(costoTotal)) +
-      ' · Acumulado del equipo: ' + M.ui.esc(moneda(totalEquipo)) + '</div>';
+      ' · Acumulado confirmado del equipo: ' + M.ui.esc(moneda(totalEquipo)) + '</div>';
     html += movimientos.filter(function (movimiento) {
       return movimiento.tipo === 'CONSUMO_TERRENO' || movimiento.tipo === 'DEVOLUCION_RECIBIDA' || movimiento.tipo === 'MERMA';
     }).map(function (movimiento) {
@@ -518,7 +521,8 @@
     if (eventosPendientes.length) {
       html += '<div class="intervencion-item"><strong>Eventos por sincronizar</strong>' + eventosPendientes.map(function (item) {
         const estadoEvento = item.estado_local === 'retenido_conflicto' ? 'Retenido por conflicto' : 'Pendiente de sincronización';
-        return '<div class="intervencion-meta">' + M.ui.esc(estadoEvento) + ' · ' + M.ui.esc(item.tipo) + '</div>';
+        return '<div class="intervencion-meta">' + M.ui.esc(estadoEvento) + ' · ' + M.ui.esc(item.tipo) +
+          (item.error_local ? ' · Error: ' + M.ui.esc(item.error_local) : '') + '</div>';
       }).join('') + '</div>';
     }
     html += colaOrden.filter(function (item) { return item.estado_local === 'conflicto' || item.estado_local === 'revision'; }).map(function (item) {
@@ -540,7 +544,8 @@
         (item.local_pendiente || item.estado === 'en_curso' || item.estado === 'pendiente_relevo') &&
         !colaOrden.some(function (evento) {
           return evento.intervencion_id === item.id &&
-            (evento.estado_local === 'conflicto' || evento.estado_local === 'revision');
+            (evento.estado_local === 'conflicto' || evento.estado_local === 'revision' ||
+              (evento.tipo === 'registrar_tramo' && evento.transicion === 'completar'));
         });
       const eventosItem = colaRepuestos.filter(function (evento) { return evento.intervencion_id === item.id; });
       return '<div class="intervencion-item"><strong>Intervención</strong> · ' + fechaLegible(item.iniciado_en) +
