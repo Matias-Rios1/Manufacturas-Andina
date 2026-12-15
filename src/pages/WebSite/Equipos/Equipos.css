@@ -144,7 +144,7 @@ button { font-family: inherit; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* Indicadores */
-.metrics-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; }
+.metrics-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; }
 .metric-card { position: relative; background-color: var(--bg-white); border: 1px solid var(--border-color); border-radius: 12px; padding: 16px 18px; }
 .metric-card .indicador { position: absolute; top: 20px; right: 20px; width: 8px; height: 8px; border-radius: 50%; }
 .card-title { font-size: 12px; font-weight: 500; color: var(--text-muted); }
@@ -201,6 +201,7 @@ button { font-family: inherit; }
 .pill-crit-media { background-color: var(--bg-light); color: var(--text-muted); }
 .pill-crit-baja { background-color: var(--success-bg); color: #455C4D; }
 .pill-estado-operativo { background-color: var(--success-bg); color: var(--success-text); }
+.pill-estado-operativo_con_observaciones { background-color: var(--warning-bg); color: var(--warning-text); }
 .pill-estado-en_mantenimiento { background-color: var(--warning-bg); color: var(--warning-text); }
 .pill-estado-fuera_de_servicio { background-color: var(--danger-bg); color: var(--danger-text); }
 

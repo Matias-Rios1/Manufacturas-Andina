@@ -29,6 +29,7 @@
   let perfilActual = null;
   let intervencionesActivas = [];
   let devolucionesPendientes = [];
+  let tecnicosReceptores = [];
 
   const el = {
     cuerpo: document.getElementById('cuerpo-inventario'),
@@ -176,20 +177,23 @@
   }
 
   async function cargarFlujos() {
-    const autorizado = perfilActual && ['bodega', 'supervisor'].includes(perfilActual.rol);
+    const autorizado = perfilActual && ['bodega', 'supervisor', 'jefatura', 'admin'].includes(perfilActual.rol);
     flujo.seccion.hidden = !autorizado;
     if (!autorizado) return;
     const resultados = await Promise.all([
       datos.listarIntervencionesActivasRepuestos(),
-      datos.listarDevolucionesPendientes()
+      datos.listarDevolucionesPendientes(),
+      datos.listarTecnicos()
     ]);
     intervencionesActivas = resultados[0];
     devolucionesPendientes = resultados[1];
+    tecnicosReceptores = resultados[2];
     pintarFlujos();
   }
 
   function pintarFlujos() {
     const seleccionPrevia = flujo.intervencion.value;
+    const receptorPrevio = flujo.receptor.value;
     flujo.intervencion.innerHTML = '<option value="">Selecciona una intervención…</option>' +
       intervencionesActivas.map(function (item) {
         const orden = item.orden || {};
@@ -200,6 +204,16 @@
       }).join('');
     if (intervencionesActivas.some(function (item) { return item.id === seleccionPrevia; })) {
       flujo.intervencion.value = seleccionPrevia;
+    }
+
+    flujo.receptor.innerHTML = '<option value="">Selecciona un técnico…</option>' +
+      tecnicosReceptores.map(function (tecnico) {
+        return '<option value="' + esc(tecnico.id) + '">' + esc(tecnico.nombre) + '</option>';
+      }).join('');
+    if (tecnicosReceptores.some(function (tecnico) { return tecnico.id === receptorPrevio; })) {
+      flujo.receptor.value = receptorPrevio;
+    } else {
+      sugerirReceptor();
     }
 
     flujo.repuesto.innerHTML = '<option value="">Selecciona un repuesto…</option>' +
@@ -222,8 +236,6 @@
   }
 
   function actualizarDetalleEntrega() {
-    const actual = intervencionesActivas.find(function (item) { return item.id === flujo.intervencion.value; });
-    flujo.receptor.textContent = 'Técnico receptor: ' + (actual && actual.tecnico ? actual.tecnico.nombre : '—');
     const repuesto = porId(flujo.repuesto.value);
     flujo.stock.textContent = repuesto
       ? 'Stock disponible: ' + ui.numero(num(repuesto.stock_actual), 3) + ' ' + (repuesto.unidad || '') + ' · Costo vigente: ' + ui.moneda(num(repuesto.costo_unitario))
@@ -231,15 +243,22 @@
     flujo.cantidad.max = repuesto ? String(num(repuesto.stock_actual)) : '';
   }
 
+  function sugerirReceptor() {
+    const actual = intervencionesActivas.find(function (item) { return item.id === flujo.intervencion.value; });
+    flujo.receptor.value = actual && tecnicosReceptores.some(function (tecnico) { return tecnico.id === actual.tecnico_id; })
+      ? actual.tecnico_id : '';
+  }
+
   async function registrarEntrega(evento) {
     evento.preventDefault();
     mostrarErrorFlujo('');
     flujo.alerta.hidden = true;
     const intervencion = intervencionesActivas.find(function (item) { return item.id === flujo.intervencion.value; });
+    const receptor = tecnicosReceptores.find(function (item) { return item.id === flujo.receptor.value; });
     const repuesto = porId(flujo.repuesto.value);
     const cantidad = Number(flujo.cantidad.value);
-    if (!intervencion || !repuesto || !Number.isFinite(cantidad) || cantidad <= 0) {
-      return mostrarErrorFlujo('Selecciona una intervención, un repuesto y una cantidad mayor que cero.');
+    if (!intervencion || !receptor || !repuesto || !Number.isFinite(cantidad) || cantidad <= 0) {
+      return mostrarErrorFlujo('Selecciona una intervención, un técnico receptor, un repuesto y una cantidad mayor que cero.');
     }
     if (repuesto.costo_unitario == null) return mostrarErrorFlujo('El repuesto no tiene costo unitario vigente.');
     if (cantidad > num(repuesto.stock_actual)) return mostrarErrorFlujo('La cantidad supera el stock disponible en bodega.');
@@ -254,7 +273,7 @@
         movimiento_origen_id: null,
         cantidad: cantidad,
         costo_unitario: num(repuesto.costo_unitario),
-        tecnico_receptor_id: intervencion.tecnico_id,
+        tecnico_receptor_id: receptor.id,
         registrado_por: perfilActual.id
       });
       let resumenActualizado = true;
@@ -460,7 +479,10 @@
     el.minimo.addEventListener('input', actualizarAlerta);
     el.formulario.addEventListener('submit', guardarPanel);
     flujo.formEntrega.addEventListener('submit', registrarEntrega);
-    flujo.intervencion.addEventListener('change', actualizarDetalleEntrega);
+    flujo.intervencion.addEventListener('change', function () {
+      sugerirReceptor();
+      actualizarDetalleEntrega();
+    });
     flujo.repuesto.addEventListener('change', actualizarDetalleEntrega);
     flujo.devoluciones.addEventListener('click', function (evento) {
       const boton = evento.target.closest('button[data-conciliar]');

@@ -18,6 +18,7 @@
 
   const ESTADOS = {
     operativo: 'Operativo',
+    operativo_con_observaciones: 'Operativo con Observaciones',
     en_mantenimiento: 'En mantenimiento',
     fuera_de_servicio: 'Fuera de servicio'
   };
@@ -33,6 +34,7 @@
   let modoPanel = 'editar';  // 'editar' o 'nuevo'
   let importacionPendiente = [];
   let puedeEditar = false;
+  let puedeVerHistorial = false;
 
   const el = {
     layout: document.getElementById('equipos-layout'),
@@ -100,7 +102,7 @@
   }
 
   function conteos() {
-    const c = { total: equipos.length, operativo: 0, en_mantenimiento: 0, fuera_de_servicio: 0 };
+    const c = { total: equipos.length, operativo: 0, operativo_con_observaciones: 0, en_mantenimiento: 0, fuera_de_servicio: 0 };
     equipos.forEach(function (e) {
       if (c[e.estado] != null) c[e.estado] += 1;
     });
@@ -292,7 +294,14 @@
       el.guardar.textContent = 'Guardar';
       llenarFormulario(equipo);
       aplicarModoLectura(!puedeEditar);
+      const historial = document.getElementById('historial-equipo-web');
+      historial.hidden = !puedeVerHistorial;
+      if (puedeVerHistorial) {
+        window.mantto.historialEquipo.cargar(historial, { id: equipo.uuid, estado: equipo.estado },
+          window.mantto.perfilActual, false);
+      }
     } else {
+      document.getElementById('historial-equipo-web').hidden = true;
       seleccionado = null;
       el.titulo.textContent = 'Registrar equipo';
       el.subtitulo.textContent = 'Completa la ficha del activo. Al guardar se genera su código QR.';
@@ -321,6 +330,7 @@
   function cerrarPanel() {
     seleccionado = null;
     el.panel.hidden = true;
+    document.getElementById('historial-equipo-web').hidden = true;
     el.layout.classList.add('sin-panel');
     mostrarError('');
     dibujarTabla();
@@ -654,6 +664,7 @@
 
   ui.iniciar(async function (perfil) {
     puedeEditar = Boolean(perfil && (perfil.rol === 'supervisor' || perfil.rol === 'admin' || perfil.rol === 'jefatura'));
+    puedeVerHistorial = Boolean(perfil && ['tecnico', 'supervisor', 'admin', 'jefatura'].includes(perfil.rol));
     if (!puedeEditar) {
       el.btnRegistrar.hidden = true;
       el.btnImportar.hidden = true;
