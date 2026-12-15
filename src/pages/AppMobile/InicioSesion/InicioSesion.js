@@ -75,7 +75,7 @@
     try {
       const resultado = await S.iniciarSesion(correo, clave);
       M.cache.guardar('perfil', resultado.perfil);
-      M.irA('inicio', null, true);
+      window.location.replace(S.rutaInicioSegunRol(resultado.perfil));
     } catch (error) {
       mostrarError(traducirError(error));
       fijarCargando(false);
@@ -108,7 +108,7 @@
       const perfil = await S.perfilActual({ permitirOffline: true });
       if (perfil && perfil.activo !== false) {
         M.cache.guardar('perfil', perfil);
-        M.irA('inicio', null, true);
+        window.location.replace(S.rutaInicioSegunRol(perfil));
       }
     } catch (_err) {
       // Sin sesión activa: se mantiene el formulario de acceso
