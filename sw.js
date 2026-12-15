@@ -30,8 +30,7 @@ const RUTAS_APP_SHELL = [
   './src/pages/AppMobile/ReportarFallas/ReportarFallas.js',
   './src/pages/AppMobile/Ordenes-Trabajo/OrdenTrabajo.html',
   './src/pages/AppMobile/Ordenes-Trabajo/OrdenTrabajo.css',
-  './src/pages/AppMobile/Ordenes-Trabajo/OrdenTrabajo.js',
-  './src/pages/AppMobile/Ordenes-Trabajo/Intervenciones.js'
+  './src/pages/AppMobile/Ordenes-Trabajo/OrdenTrabajo.js'
 ];
 
 const RECURSOS_CDN = [

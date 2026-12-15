@@ -355,9 +355,6 @@
     }
 
     pintarAccionesEstado(orden);
-    window.dispatchEvent(new CustomEvent('mantto:orden-detalle', {
-      detail: { orden: orden, perfil: perfil, desdeCache: desdeCache }
-    }));
   }
 
   async function cargarVistaDetalle(id) {
