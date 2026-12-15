@@ -74,3 +74,24 @@ td { padding: 15px 12px; border-bottom: 1px solid var(--border-color); font-size
 .qr-card { background: var(--primary-dark); color: var(--white); border-radius: 12px; padding: 30px; display: flex; flex-direction: column; align-items: flex-start; }
 .qr-card select { width: 100%; padding: 10px; margin: 15px 0; border-radius: 8px; background: var(--primary-light); color: white; border: none; cursor: pointer;}
 .qr-card button { width: 100%; padding: 12px; margin-top: 15px;}
+
+/* Monitoreo operativo */
+.monitor-sub { color: var(--text-gray); font-size: 12px; margin-top: 5px; }
+.monitor-filtros { display: flex; flex-wrap: wrap; gap: 12px; margin: 15px 0 22px; }
+.monitor-filtros label, .monitor-dialogo label { display: flex; flex-direction: column; gap: 5px; color: var(--text-gray); font-size: 12px; }
+.monitor-filtros select, .monitor-dialogo select, .monitor-dialogo textarea, .monitor-umbral-form input { border: 1px solid var(--border-color); border-radius: 7px; background: var(--white); padding: 8px; color: var(--text-dark); font-size: 13px; }
+.monitor-heading { font-size: 16px; margin: 20px 0 10px; }
+.monitor-scroll { overflow-x: auto; }
+.monitor-scroll table { min-width: 760px; }
+.monitor-critico { background: var(--danger-bg); color: var(--danger); }
+.monitor-error { color: var(--danger); margin: 12px 0; font-size: 13px; }
+.monitor-umbrales { margin-top: 18px; border-top: 1px solid var(--border-color); padding-top: 12px; }
+.monitor-umbrales summary { cursor: pointer; font-weight: 600; }
+.monitor-umbral-form { display: flex; align-items: center; gap: 12px; margin: 10px 0; font-size: 13px; }
+.monitor-umbral-form input { width: 90px; }
+.monitor-dialogo { border: 1px solid var(--border-color); border-radius: 12px; padding: 24px; width: min(480px, calc(100vw - 24px)); margin: auto; color: var(--text-dark); }
+.monitor-dialogo::backdrop { background: rgba(20, 44, 50, .55); }
+.monitor-dialogo form { display: grid; gap: 14px; }
+.monitor-dialogo h2 { font-size: 20px; }
+.monitor-dialogo-acciones { display: flex; gap: 10px; justify-content: flex-end; }
+@media (max-width: 900px) { .monitor-filtros label { min-width: 180px; } }

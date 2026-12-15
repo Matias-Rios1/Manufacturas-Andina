@@ -186,7 +186,9 @@
       ? 'Mostrando caché sin conexión' + (cache && cache.sincronizadoEn ? ' (' + util.hace(cache.sincronizadoEn) + ')' : '')
       : 'Actualizado ' + (cache && cache.sincronizadoEn ? util.hace(cache.sincronizadoEn) : 'recién');
 
-    if (mostrarMensaje) {
+    if (res.asignacionesCambiaron) {
+      M.ui.aviso('Tus asignaciones de órdenes cambiaron durante la sincronización.');
+    } else if (mostrarMensaje) {
       M.ui.aviso(res.offline ? 'Sin conexión. Se muestran las órdenes sincronizadas.' : 'Órdenes actualizadas.');
     }
   }

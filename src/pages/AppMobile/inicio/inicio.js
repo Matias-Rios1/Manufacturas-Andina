@@ -314,6 +314,7 @@
     } else {
       const res = await cargarOrdenesParaRol();
       ordenes = res.datos || [];
+      if (res.asignacionesCambiaron) M.ui.aviso('Tus asignaciones de órdenes cambiaron durante la sincronización.');
     }
     pintarLista();
     pintarEstadoRedYSync();
