@@ -4,8 +4,8 @@
  */
 'use strict';
 
-const CACHE_SHELL = 'mantto-shell-v3';
-const CACHE_RUNTIME = 'mantto-runtime-v3';
+const CACHE_SHELL = 'mantto-shell-v4';
+const CACHE_RUNTIME = 'mantto-runtime-v4';
 
 const RUTAS_APP_SHELL = [
   './index.html',
@@ -14,6 +14,8 @@ const RUTAS_APP_SHELL = [
   './src/shared/supabase.js',
   './src/shared/sesion.js',
   './src/shared/Datos.js',
+  './src/shared/HistorialEquipo.js',
+  './src/shared/HistorialEquipo.css',
   './src/shared/mantto-app.js',
   './src/shared/ui.js',
   './src/shared/Menu.js',
