@@ -128,8 +128,6 @@ body { background-color: var(--bg-main); color: var(--text-dark); }
     .inventory-section { flex-direction: column; }
     .table-container, .edit-panel { width: 100%; }
 }
-<<<<<<< HEAD
-=======
 
 @media (max-width: 767px) {
     body { flex-direction: column !important; }
@@ -164,4 +162,3 @@ body { background-color: var(--bg-main); color: var(--text-dark); }
     .repuestos-flujo-card { padding: 16px; }
     .devolucion-item .acciones { grid-template-columns: 1fr; }
 }
->>>>>>> 79f89cb02c37728ea73d65ef8cefbefbf488167f
