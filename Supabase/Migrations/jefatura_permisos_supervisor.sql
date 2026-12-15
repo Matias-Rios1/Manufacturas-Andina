@@ -18,8 +18,4 @@ AS $$
     AND u.activo
 $$;
 
-<<<<<<< HEAD
 COMMIT;
-=======
-COMMIT;
->>>>>>> 79f89cb02c37728ea73d65ef8cefbefbf488167f

@@ -29,10 +29,7 @@
   let perfilActual = null;
   let intervencionesActivas = [];
   let devolucionesPendientes = [];
-<<<<<<< HEAD
-=======
   let tecnicosReceptores = [];
->>>>>>> 79f89cb02c37728ea73d65ef8cefbefbf488167f
 
   const el = {
     cuerpo: document.getElementById('cuerpo-inventario'),
@@ -180,37 +177,23 @@
   }
 
   async function cargarFlujos() {
-<<<<<<< HEAD
-    const autorizado = perfilActual && ['bodega', 'supervisor'].includes(perfilActual.rol);
-=======
     const autorizado = perfilActual && ['bodega', 'supervisor', 'jefatura', 'admin'].includes(perfilActual.rol);
->>>>>>> 79f89cb02c37728ea73d65ef8cefbefbf488167f
     flujo.seccion.hidden = !autorizado;
     if (!autorizado) return;
     const resultados = await Promise.all([
       datos.listarIntervencionesActivasRepuestos(),
-<<<<<<< HEAD
-      datos.listarDevolucionesPendientes()
-    ]);
-    intervencionesActivas = resultados[0];
-    devolucionesPendientes = resultados[1];
-=======
       datos.listarDevolucionesPendientes(),
       datos.listarTecnicos()
     ]);
     intervencionesActivas = resultados[0];
     devolucionesPendientes = resultados[1];
     tecnicosReceptores = resultados[2];
->>>>>>> 79f89cb02c37728ea73d65ef8cefbefbf488167f
     pintarFlujos();
   }
 
   function pintarFlujos() {
     const seleccionPrevia = flujo.intervencion.value;
-<<<<<<< HEAD
-=======
     const receptorPrevio = flujo.receptor.value;
->>>>>>> 79f89cb02c37728ea73d65ef8cefbefbf488167f
     flujo.intervencion.innerHTML = '<option value="">Selecciona una intervención…</option>' +
       intervencionesActivas.map(function (item) {
         const orden = item.orden || {};
@@ -223,8 +206,6 @@
       flujo.intervencion.value = seleccionPrevia;
     }
 
-<<<<<<< HEAD
-=======
     flujo.receptor.innerHTML = '<option value="">Selecciona un técnico…</option>' +
       tecnicosReceptores.map(function (tecnico) {
         return '<option value="' + esc(tecnico.id) + '">' + esc(tecnico.nombre) + '</option>';
@@ -235,7 +216,6 @@
       sugerirReceptor();
     }
 
->>>>>>> 79f89cb02c37728ea73d65ef8cefbefbf488167f
     flujo.repuesto.innerHTML = '<option value="">Selecciona un repuesto…</option>' +
       items.map(function (item) {
         const label = item.sku + ' · ' + item.nombre + ' · disponible: ' + ui.numero(num(item.stock_actual), 3);
@@ -256,11 +236,6 @@
   }
 
   function actualizarDetalleEntrega() {
-<<<<<<< HEAD
-    const actual = intervencionesActivas.find(function (item) { return item.id === flujo.intervencion.value; });
-    flujo.receptor.textContent = 'Técnico receptor: ' + (actual && actual.tecnico ? actual.tecnico.nombre : '—');
-=======
->>>>>>> 79f89cb02c37728ea73d65ef8cefbefbf488167f
     const repuesto = porId(flujo.repuesto.value);
     flujo.stock.textContent = repuesto
       ? 'Stock disponible: ' + ui.numero(num(repuesto.stock_actual), 3) + ' ' + (repuesto.unidad || '') + ' · Costo vigente: ' + ui.moneda(num(repuesto.costo_unitario))
@@ -268,32 +243,22 @@
     flujo.cantidad.max = repuesto ? String(num(repuesto.stock_actual)) : '';
   }
 
-<<<<<<< HEAD
-=======
   function sugerirReceptor() {
     const actual = intervencionesActivas.find(function (item) { return item.id === flujo.intervencion.value; });
     flujo.receptor.value = actual && tecnicosReceptores.some(function (tecnico) { return tecnico.id === actual.tecnico_id; })
       ? actual.tecnico_id : '';
   }
 
->>>>>>> 79f89cb02c37728ea73d65ef8cefbefbf488167f
   async function registrarEntrega(evento) {
     evento.preventDefault();
     mostrarErrorFlujo('');
     flujo.alerta.hidden = true;
     const intervencion = intervencionesActivas.find(function (item) { return item.id === flujo.intervencion.value; });
-<<<<<<< HEAD
-    const repuesto = porId(flujo.repuesto.value);
-    const cantidad = Number(flujo.cantidad.value);
-    if (!intervencion || !repuesto || !Number.isFinite(cantidad) || cantidad <= 0) {
-      return mostrarErrorFlujo('Selecciona una intervención, un repuesto y una cantidad mayor que cero.');
-=======
     const receptor = tecnicosReceptores.find(function (item) { return item.id === flujo.receptor.value; });
     const repuesto = porId(flujo.repuesto.value);
     const cantidad = Number(flujo.cantidad.value);
     if (!intervencion || !receptor || !repuesto || !Number.isFinite(cantidad) || cantidad <= 0) {
       return mostrarErrorFlujo('Selecciona una intervención, un técnico receptor, un repuesto y una cantidad mayor que cero.');
->>>>>>> 79f89cb02c37728ea73d65ef8cefbefbf488167f
     }
     if (repuesto.costo_unitario == null) return mostrarErrorFlujo('El repuesto no tiene costo unitario vigente.');
     if (cantidad > num(repuesto.stock_actual)) return mostrarErrorFlujo('La cantidad supera el stock disponible en bodega.');
@@ -308,11 +273,7 @@
         movimiento_origen_id: null,
         cantidad: cantidad,
         costo_unitario: num(repuesto.costo_unitario),
-<<<<<<< HEAD
-        tecnico_receptor_id: intervencion.tecnico_id,
-=======
         tecnico_receptor_id: receptor.id,
->>>>>>> 79f89cb02c37728ea73d65ef8cefbefbf488167f
         registrado_por: perfilActual.id
       });
       let resumenActualizado = true;
@@ -518,14 +479,10 @@
     el.minimo.addEventListener('input', actualizarAlerta);
     el.formulario.addEventListener('submit', guardarPanel);
     flujo.formEntrega.addEventListener('submit', registrarEntrega);
-<<<<<<< HEAD
-    flujo.intervencion.addEventListener('change', actualizarDetalleEntrega);
-=======
     flujo.intervencion.addEventListener('change', function () {
       sugerirReceptor();
       actualizarDetalleEntrega();
     });
->>>>>>> 79f89cb02c37728ea73d65ef8cefbefbf488167f
     flujo.repuesto.addEventListener('change', actualizarDetalleEntrega);
     flujo.devoluciones.addEventListener('click', function (evento) {
       const boton = evento.target.closest('button[data-conciliar]');
