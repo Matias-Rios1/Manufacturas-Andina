@@ -309,7 +309,7 @@
         p_observacion_pendiente: null,
         p_continuara_otro_turno: true
       });
-      if (error) throw error;
+      if (error && !/ya est[aá] cerrada/i.test(String(error.message || ''))) throw error;
       return;
     }
 
@@ -333,11 +333,46 @@
     }
   }
 
+  async function aplicarResolucionesSupervisor() {
+    const pendientes = (await cola.listar()).filter(function (item) {
+      return (item.estado_local === 'conflicto' || item.estado_local === 'revision') && item.tramo_id;
+    });
+    if (!pendientes.length) return;
+    const { data, error } = await db.from('intervencion_tramo_acciones')
+      .select('tramo_id, tipo, creado_en').in('tramo_id', pendientes.map(function (item) { return item.tramo_id; }))
+      .in('tipo', ['aprobar_integrar', 'convertir_nota', 'rechazar'])
+      .order('creado_en', { ascending: false });
+    if (error) throw error;
+    for (const padre of pendientes) {
+      const resolucion = (data || []).find(function (item) { return item.tramo_id === padre.tramo_id; });
+      if (!resolucion) continue;
+      try {
+        if (resolucion.tipo === 'aprobar_integrar') await ejecutarTransicion(padre);
+        if (resolucion.tipo === 'rechazar') {
+          const eventos = await cola.listar();
+          for (const evento of eventos) {
+            if (evento.intervencion_id === padre.intervencion_id && evento.secuencia >= padre.secuencia) {
+              await cola.eliminar(evento.secuencia);
+            }
+          }
+        } else {
+          await cola.eliminar(padre.secuencia);
+          await liberarSubcola(padre.intervencion_id, padre.secuencia);
+        }
+      } catch (error) {
+        padre.error_local = String(error && error.message || error);
+        await cola.actualizar(padre);
+      }
+    }
+  }
+
   async function procesarCola() {
     if (navigator.onLine === false || !db || !cola || procesando) return;
     procesando = true;
     const bloqueadas = new Set();
     try {
+      try { await aplicarResolucionesSupervisor(); }
+      catch (_error) { /* Las otras intervenciones conservan su sincronización independiente. */ }
       const eventos = await cola.listar();
       for (const evento of eventos) {
         if (evento.estado_local === 'conflicto' || evento.estado_local === 'revision') {
@@ -470,15 +505,21 @@
 
   function htmlTramo(tramo) {
     const conflicto = tramo.estado_registro === 'conflicto_sincronizacion';
+    const etiquetasAccion = {
+      nota_complementaria: 'Nota técnica complementaria', solicitar_revision: 'Enviado a revisión',
+      aprobar_integrar: 'Aprobado e integrado', convertir_nota: 'Convertido en nota técnica', rechazar: 'Rechazado'
+    };
     return '<div class="tramo-item' + (conflicto ? ' intervencion-conflicto' : '') + '">' +
       '<strong>' + etiquetaTurno(tramo.turno) + '</strong> · ' + fechaLegible(tramo.iniciado_en) + ' — ' + fechaLegible(tramo.finalizado_en) +
       '<div>' + M.ui.esc(tramo.diagnostico || '') + '</div><div>' + M.ui.esc(tramo.acciones || '') + '</div>' +
       (tramo.observaciones ? '<div>Observaciones: ' + M.ui.esc(tramo.observaciones) + '</div>' : '') +
       (tramo.acciones_conflicto || []).map(function (accion) {
-        return '<div class="intervencion-meta">' + M.ui.esc(accion.tipo === 'nota_complementaria' ? 'Nota técnica complementaria' : 'Enviado a revisión') +
+        return '<div class="intervencion-meta">' + M.ui.esc(etiquetasAccion[accion.tipo] || accion.tipo) +
           (accion.detalle ? ': ' + M.ui.esc(accion.detalle) : '') + ' · ' + fechaLegible(accion.creado_en) + '</div>';
       }).join('') +
-      (conflicto ? '<strong>Conflicto de sincronización</strong>' : '') + '</div>';
+      (conflicto ? '<strong>Conflicto de sincronización</strong>' :
+        tramo.estado_registro === 'rechazado' ? '<strong>Tramo rechazado; excluido del tiempo efectivo</strong>' :
+        tramo.estado_registro === 'convertido_nota' ? '<strong>Solo nota técnica; excluido del tiempo efectivo</strong>' : '') + '</div>';
   }
 
   async function pintar(datos) {
@@ -707,7 +748,9 @@
     });
   }
 
-  window.addEventListener('mantto:orden-detalle', function (evento) { pintar(evento.detail); });
+  window.addEventListener('mantto:orden-detalle', function (evento) {
+    pintar(evento.detail).then(procesarCola);
+  });
   window.addEventListener('online', procesarCola);
   window.addEventListener('mantto:cola-intervenciones', procesarCola);
   document.addEventListener('DOMContentLoaded', function () {

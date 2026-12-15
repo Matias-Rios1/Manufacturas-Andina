@@ -600,6 +600,37 @@
     return obtenerOrden(data.id);
   }
 
+  async function listarMonitoreoOrdenes() {
+    const { data, error } = await db().from('v_monitoreo_ordenes').select('*')
+      .in('estado_orden', ['pendiente', 'asignada', 'en_progreso', 'en_espera']);
+    if (error) throw error;
+    return data || [];
+  }
+
+  async function listarPlantas() {
+    const { data, error } = await db().from('plantas').select('id, nombre').order('nombre');
+    if (error) throw error;
+    return data || [];
+  }
+
+  async function listarMonitoreoDetenciones() {
+    const { data, error } = await db().from('v_monitoreo_equipos_detenidos').select('*');
+    if (error) throw error;
+    return data || [];
+  }
+
+  async function listarSeguimientosActivos() {
+    const { data, error } = await db().from('seguimientos_equipo')
+      .select('id, equipo_id, observacion, creado_en, equipos(id, identificador, nombre, area, estado)')
+      .is('cerrado_en', null).order('creado_en', { ascending: false });
+    if (error) throw error;
+    return data || [];
+  }
+
+  async function listarUmbralesOperativos() {
+    const { data, error } = await db().from('umbrales_operativos')
+      .select('criticidad, detencion_interval');
+    if (error) throw error;
     return data || [];
   }
 
@@ -884,6 +915,15 @@
     asignarTecnicosOrden: asignarTecnicosOrden,
     asignarTecnico: asignarTecnico,
     actualizarOrden: actualizarOrden,
+    listarMonitoreoOrdenes: listarMonitoreoOrdenes,
+    listarPlantas: listarPlantas,
+    listarMonitoreoDetenciones: listarMonitoreoDetenciones,
+    listarSeguimientosActivos: listarSeguimientosActivos,
+    listarUmbralesOperativos: listarUmbralesOperativos,
+    actualizarUmbralOperativo: actualizarUmbralOperativo,
+    cambiarResponsablePrioridad: cambiarResponsablePrioridad,
+    listarConflictosTramos: listarConflictosTramos,
+    resolverConflictoTramo: resolverConflictoTramo,
     listarInventario: listarInventario,
     crearRepuesto: crearRepuesto,
     actualizarRepuesto: actualizarRepuesto,

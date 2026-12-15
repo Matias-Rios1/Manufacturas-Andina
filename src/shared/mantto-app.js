@@ -533,12 +533,18 @@
       try {
         const remotas = await datosApi().listarOrdenesTecnico(tecnicoId);
         const normalizadas = remotas.map(normalizarOrdenParaMovil);
+        const anteriores = previo && previo.uid === tecnicoId && Array.isArray(previo.datos) ? previo.datos : null;
+        const idsPrevios = new Set((anteriores || []).map(function (o) { return o.id; }));
+        const idsActuales = new Set(normalizadas.map(function (o) { return o.id; }));
+        const asignacionesCambiaron = Boolean(anteriores &&
+          (normalizadas.some(function (o) { return !idsPrevios.has(o.id); }) ||
+           anteriores.some(function (o) { return !idsActuales.has(o.id); })));
         cache.guardar('ordenes', {
           uid: tecnicoId,
           datos: normalizadas,
           sincronizadoEn: new Date().toISOString()
         });
-        return { datos: normalizadas, offline: false };
+        return { datos: normalizadas, offline: false, asignacionesCambiaron: asignacionesCambiaron };
       } catch (err) {
         const locales = previo && previo.uid === tecnicoId ? previo.datos : [];
         return { datos: locales, error: err, offline: true };
