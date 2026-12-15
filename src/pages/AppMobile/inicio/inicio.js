@@ -97,7 +97,7 @@
       dom.cuentaEspecialidades.hidden = true;
     }
 
-    const puedeVerWeb = perfil.rol !== 'tecnico' && perfil.rol !== 'produccion';
+    const puedeVerWeb = perfil.rol === 'admin';
     dom.linkPanelWeb.hidden = !puedeVerWeb;
   }
 
@@ -314,6 +314,7 @@
     } else {
       const res = await cargarOrdenesParaRol();
       ordenes = res.datos || [];
+      if (res.asignacionesCambiaron) M.ui.aviso('Tus asignaciones de órdenes cambiaron durante la sincronización.');
     }
     pintarLista();
     pintarEstadoRedYSync();
