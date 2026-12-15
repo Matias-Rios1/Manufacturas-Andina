@@ -180,11 +180,15 @@
     pintarListaOrdenes();
 
     const cache = M.cache.leer('ordenes');
-    dom.textoSyncOrdenes.textContent = res.offline
+    dom.textoSyncOrdenes.textContent = res.error
+      ? 'No se pudo actualizar. Se muestran las órdenes guardadas disponibles.'
+      : res.offline
       ? 'Mostrando caché sin conexión' + (cache && cache.sincronizadoEn ? ' (' + util.hace(cache.sincronizadoEn) + ')' : '')
       : 'Actualizado ' + (cache && cache.sincronizadoEn ? util.hace(cache.sincronizadoEn) : 'recién');
 
-    if (mostrarMensaje) {
+    if (res.asignacionesCambiaron) {
+      M.ui.aviso('Tus asignaciones de órdenes cambiaron durante la sincronización.');
+    } else if (mostrarMensaje) {
       M.ui.aviso(res.offline ? 'Sin conexión. Se muestran las órdenes sincronizadas.' : 'Órdenes actualizadas.');
     }
   }
@@ -193,7 +197,7 @@
 
   function pintarAccionesEstado(orden) {
     const puedeCambiarEstado = Boolean(
-      perfil && (perfil.rol === 'supervisor' || perfil.rol === 'admin')
+      perfil && (perfil.rol === 'supervisor' || perfil.rol === 'admin' || perfil.rol === 'jefatura')
     );
     const enLinea = navigator.onLine !== false;
     const estado = orden.estado;
@@ -311,7 +315,9 @@
     dom.otEquipoUbicacion.textContent = eq.ubicacion || M.cfg.PLANTA;
 
     if (eq.identificador) {
-      dom.otLinkFicha.href = '../EscanerQR/EscanerQR.html?equipo=' + encodeURIComponent(eq.identificador);
+      dom.otLinkFicha.href = window.mantto.sesion.esContextoMovil()
+        ? '../EscanerQR/EscanerQR.html?equipo=' + encodeURIComponent(eq.identificador)
+        : '../Equipos/Equipos.html?buscar=' + encodeURIComponent(eq.identificador);
       dom.otLinkFicha.hidden = false;
     } else {
       dom.otLinkFicha.hidden = true;
@@ -355,6 +361,9 @@
     }
 
     pintarAccionesEstado(orden);
+    window.dispatchEvent(new CustomEvent('mantto:orden-detalle', {
+      detail: { orden: orden, perfil: perfil, desdeCache: desdeCache }
+    }));
   }
 
   async function cargarVistaDetalle(id) {
@@ -415,7 +424,7 @@
   }
 
   async function arrancar() {
-    perfil = await M.iniciar();
+    perfil = await M.iniciar({ rolesPermitidos: ['tecnico', 'supervisor'] });
     if (!perfil) return;
 
     // Según RLS, el rol producción no accede a ordenes_trabajo
@@ -438,5 +447,11 @@
     }
   }
 
-  document.addEventListener('DOMContentLoaded', arrancar);
+  document.addEventListener('DOMContentLoaded', function () {
+    arrancar().catch(function (error) {
+      dom.vistaLista.hidden = false;
+      dom.textoSyncOrdenes.textContent = 'No se pudo cargar la información.';
+      dom.contenedorLista.textContent = D.traducirError(error);
+    });
+  });
 })();

@@ -43,7 +43,7 @@
     supervisor: [true, true, true, true, true, true, true, true, true],
     produccion: [true, true, false, false, false, false, false, false, false],
     bodega: [true, true, false, false, false, false, true, false, false],
-    jefatura: [true, true, false, false, false, false, false, true, false]
+    jefatura: [true, true, true, true, true, true, true, true, true]
   };
   const NOTAS = { tecnico: { 2: 'solo las asignadas', 3: 'solo las propias' } };
   const ROLES_PERMISOS = ['tecnico', 'supervisor', 'produccion', 'bodega', 'jefatura'];

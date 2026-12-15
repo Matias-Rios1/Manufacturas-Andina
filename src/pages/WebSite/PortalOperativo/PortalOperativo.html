@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mi espacio de trabajo — MANTTO</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="PortalOperativo.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="../../../shared/supabase.js"></script><script src="../../../shared/sesion.js"></script>
+<script src="../../../shared/ui.js"></script><script src="../../../shared/Datos.js"></script>
+<script src="../../../shared/mantto-app.js"></script><script src="../../../shared/iconos.js"></script>
+<script src="../../../shared/Menu.js" defer></script></head>
+<body class="operacion-web"><main class="m-stage">
+<header class="m-heading"><div><h1 id="portal-titulo">Mi espacio de trabajo</h1><p id="portal-descripcion">Consultando sesión…</p></div><span class="m-today" id="portal-fecha"></span></header>
+<section class="m-hero"><div><span class="m-hero-tag" id="portal-rol"></span><h2 id="portal-saludo">Bienvenido a MANTTO</h2><p>Consulta tus equipos y registra el trabajo de tu jornada.</p><a class="m-btn lime" href="../ReportarFallas/ReportarFallas.html">Reportar falla</a></div></section>
+<p id="portal-estado" class="m-status" role="status">Cargando información…</p>
+<section id="portal-resumen" class="m-stats" aria-label="Resumen de mis órdenes" hidden></section>
+<div class="m-dashboard-grid"><section class="m-panel"><header class="m-panel-head"><h2 id="portal-lista-titulo">Actividad reciente</h2><button type="button" class="m-btn secondary" id="portal-actualizar">Actualizar</button></header><div id="portal-lista" aria-live="polite"></div></section>
+<section class="m-panel"><header class="m-panel-head"><h2>Accesos rápidos</h2></header><div class="m-shortcuts" id="portal-acciones"></div></section></div>
+</main><script src="PortalOperativo.js"></script></body></html>

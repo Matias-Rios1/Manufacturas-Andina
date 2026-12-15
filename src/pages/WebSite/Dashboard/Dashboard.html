@@ -70,6 +70,30 @@
                 </div>
             </div>
 
+            <section class="section-card" aria-labelledby="monitoreo-titulo">
+                <div class="section-header">
+                    <div><h2 id="monitoreo-titulo">Monitoreo operativo</h2><p id="monitoreo-actualizado" class="monitor-sub">Órdenes activas y equipos detenidos</p></div>
+                    <button type="button" class="btn btn-outline" id="monitor-actualizar">Actualizar</button>
+                </div>
+                <div class="monitor-filtros">
+                    <label>Planta <select id="monitor-planta"><option value="">Todas</option></select></label>
+                    <label>Área <select id="monitor-area"><option value="">Todas</option></select></label>
+                    <label>Estado del equipo <select id="monitor-estado"><option value="">Todos</option><option value="detenido">Detenido</option><option value="operativo_con_observaciones">Operativo con Observaciones</option></select></label>
+                    <label>Prioridad <select id="monitor-prioridad"><option value="">Todas</option><option value="alta">Alta</option><option value="media">Media</option><option value="baja">Baja</option></select></label>
+                    <label>Responsable <select id="monitor-tecnico"><option value="">Todos</option></select></label>
+                </div>
+                <h3 class="monitor-heading">Equipos detenidos</h3>
+                <div class="monitor-scroll"><table><thead><tr><th>Equipo / área</th><th>Criticidad</th><th>Responsable</th><th>Detenido desde</th><th>Tiempo detenido</th><th>Alerta</th></tr></thead><tbody id="monitor-detenciones"></tbody></table></div>
+                <h3 class="monitor-heading">Órdenes pendientes y en curso</h3>
+                <div class="monitor-scroll"><table><thead><tr><th>Orden / equipo</th><th>Estado</th><th>Prioridad</th><th>Responsable</th><th>Tiempo transcurrido</th><th>Seguimiento</th><th>Acciones</th></tr></thead><tbody id="monitor-ordenes"></tbody></table></div>
+                <h3 class="monitor-heading">Seguimientos activos</h3>
+                <div class="monitor-scroll"><table><thead><tr><th>Equipo / área</th><th>Estado</th><th>Observación pendiente</th><th>Desde</th></tr></thead><tbody id="monitor-seguimientos"></tbody></table></div>
+                <h3 class="monitor-heading">Conflictos de sincronización</h3>
+                <div class="monitor-scroll"><table><thead><tr><th>Orden / equipo</th><th>Tramo retenido</th><th>Diagnóstico / acciones</th><th>Resolución</th></tr></thead><tbody id="monitor-conflictos"></tbody></table></div>
+                <p id="monitor-error" class="monitor-error" role="alert" hidden></p>
+                <details class="monitor-umbrales"><summary>Umbrales de detención por criticidad</summary><div id="monitor-umbrales-campos"></div><p class="monitor-sub">La alerta de órdenes pendientes de prioridad media o baja se activa a las 24 horas.</p><p id="monitor-umbral-error" class="monitor-error" role="alert" hidden></p></details>
+            </section>
+
             <div class="section-card">
                 <div class="section-header">
                     <h2>Órdenes de trabajo <span id="n-abiertas" style="font-size: 12px; background: #E9EEE7; padding: 4px 8px; border-radius: 6px; font-weight: 500; vertical-align: middle;">0 abiertas</span></h2>
@@ -148,6 +172,25 @@
             </div>
         </div>
     </main>
+    <dialog id="monitor-dialogo" class="monitor-dialogo">
+        <form id="monitor-form">
+            <h2>Actualizar orden</h2><p id="monitor-dialogo-contexto" class="monitor-sub"></p>
+            <label>Especialista <select id="monitor-nuevo-tecnico"></select></label>
+            <label>Prioridad <select id="monitor-nueva-prioridad"><option value="alta">Alta</option><option value="media">Media</option><option value="baja">Baja</option></select></label>
+            <label>Motivo <textarea id="monitor-motivo" rows="3" required></textarea></label>
+            <p id="monitor-dialogo-error" class="monitor-error" role="alert" hidden></p>
+            <div class="monitor-dialogo-acciones"><button type="button" class="btn btn-outline" id="monitor-cancelar">Cancelar</button><button type="submit" class="btn btn-primary" id="monitor-guardar">Guardar</button></div>
+        </form>
+    </dialog>
+    <dialog id="monitor-dialogo-conflicto" class="monitor-dialogo">
+        <form id="monitor-form-conflicto">
+            <h2>Resolver conflicto</h2><p id="monitor-conflicto-contexto" class="monitor-sub"></p>
+            <label>Acción <select id="monitor-conflicto-accion"><option value="aprobar_integrar">Aprobar e integrar</option><option value="convertir_nota">Convertir en nota técnica</option><option value="rechazar">Rechazar y descartar eventos dependientes</option></select></label>
+            <label>Motivo o nota técnica <textarea id="monitor-conflicto-detalle" rows="4" required maxlength="2000"></textarea></label>
+            <p id="monitor-conflicto-error" class="monitor-error" role="alert" hidden></p>
+            <div class="monitor-dialogo-acciones"><button type="button" class="btn btn-outline" id="monitor-conflicto-cancelar">Cancelar</button><button type="submit" class="btn btn-primary" id="monitor-conflicto-guardar">Resolver</button></div>
+        </form>
+    </dialog>
     <script src="Dashboard.js"></script>
 </body>
 </html>

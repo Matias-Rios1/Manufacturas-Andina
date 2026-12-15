@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#142C32">
+    <title>MANTTO — Reportar falla</title>
+    <link rel="manifest" href="../../../../public/manifest.json">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="ReportarFallas.css">
+</head>
+<body class="operacion-web">
+    <div class="app-shell">
+        <header class="app-header">
+            <div class="header-content">
+                <button type="button" class="icon-btn back-btn" id="btn-volver" aria-label="Volver">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M15 5L8 12L15 19"/>
+                    </svg>
+                </button>
+                <div class="header-titles">
+                    <h1 class="page-title">Reportar falla</h1>
+                    <p class="page-subtitle">Reporta una anomalía y adjunta evidencia del equipo</p>
+                </div>
+                <span class="net-pill" id="estado-conexion">
+                    <span class="dot" aria-hidden="true"></span>
+                    <span id="texto-conexion">En línea</span>
+                </span>
+            </div>
+        </header>
+
+        <main class="main-content" id="vista-formulario">
+            <!-- Tarjeta del equipo identificado (CA-2-3) -->
+            <section class="equipment-card" id="tarjeta-equipo">
+                <div class="equipment-icon" aria-hidden="true">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#142C32" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M3 8V3H8M16 3H21V8M3 16V21H8M16 21H21V16"/>
+                        <rect x="7" y="7" width="3" height="3"/>
+                        <rect x="14" y="7" width="3" height="3"/>
+                        <rect x="7" y="14" width="3" height="3"/>
+                        <rect x="14" y="14" width="3" height="3"/>
+                    </svg>
+                </div>
+                <div class="equipment-details">
+                    <div class="equipment-top-row">
+                        <span class="label" id="equipo-etiqueta-estado">EQUIPO IDENTIFICADO</span>
+                        <button type="button" class="link-cambiar-equipo" id="cambiar-equipo-web">Cambiar equipo</button>
+                    </div>
+                    <h2 class="equipment-name" id="equipo-nombre">Cargando equipo…</h2>
+                    <span class="equipment-location" id="equipo-ubicacion">Verificando catálogo…</span>
+
+                    <div class="selector-manual-wrap" id="selector-manual-wrap" hidden>
+                        <label for="select-equipo" class="sr-only">Seleccionar equipo</label>
+                        <select id="select-equipo" class="select-equipo">
+                            <option value="">Selecciona un equipo sincronizado…</option>
+                        </select>
+                    </div>
+                </div>
+            </section>
+
+            <div class="alerta-form" id="alerta-form" role="alert" hidden></div>
+
+            <form class="report-form" id="form-reporte" novalidate>
+                <!-- Paso 1 en formulario: tipo_falla (alineado con tabla avisos) -->
+                <fieldset class="form-group">
+                    <legend class="group-title">¿Qué tipo de anomalía presenta? *</legend>
+                    <div class="options-grid-2" id="grupo-tipo-falla">
+                        <label class="option-btn active">
+                            <input type="radio" name="tipo_falla" value="vibracion" checked class="hidden-input">
+                            <span>Vibración</span>
+                        </label>
+                        <label class="option-btn">
+                            <input type="radio" name="tipo_falla" value="fuga" class="hidden-input">
+                            <span>Fuga</span>
+                        </label>
+                        <label class="option-btn">
+                            <input type="radio" name="tipo_falla" value="ruido" class="hidden-input">
+                            <span>Ruido</span>
+                        </label>
+                        <label class="option-btn">
+                            <input type="radio" name="tipo_falla" value="otra" class="hidden-input">
+                            <span>Otra falla</span>
+                        </label>
+                    </div>
+                </fieldset>
+
+                <!-- Paso 2: descripción (máx. 500 caracteres según CHECK en avisos) -->
+                <div class="form-group">
+                    <div class="header-between">
+                        <label for="descripcion" class="group-title">Descripción de la anomalía</label>
+                        <span class="optional-text">Opcional · máx. 500</span>
+                    </div>
+                    <div class="textarea-wrapper">
+                        <textarea
+                            id="descripcion"
+                            name="descripcion"
+                            rows="4"
+                            maxlength="500"
+                            placeholder="Describe brevemente lo observado en el equipo…"
+                        ></textarea>
+                        <span class="char-count" id="contador-caracteres">0 / 500</span>
+                    </div>
+                </div>
+
+                <!-- Evidencia fotográfica opcional (CA-2-2, CA-2-6) y dictado por voz si aplica -->
+                <div class="form-group">
+                    <div class="header-between">
+                        <span class="group-title">Evidencia fotográfica</span>
+                        <span class="optional-text">Opcional</span>
+                    </div>
+
+                    <div class="actions-grid" id="grid-acciones-extra">
+                        <label class="action-btn" for="input-foto">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#142C32" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M3 6H7L9 3H15L17 6H21V21H3V6Z"/>
+                                <circle cx="12" cy="13" r="4"/>
+                            </svg>
+                            <span id="texto-btn-foto">Adjuntar foto</span>
+                            <input type="file" id="input-foto" accept="image/*" hidden>
+                        </label>
+
+                        <button type="button" class="action-btn" id="btn-dictar" hidden>
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#142C32" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                <rect x="9" y="2" width="6" height="12" rx="3"/>
+                                <path d="M5 10V12A7 7 0 0 0 19 12V10M12 19V22M8 22H16"/>
+                            </svg>
+                            <span id="texto-btn-dictar">Dictar nota</span>
+                        </button>
+                    </div>
+
+                    <div class="foto-preview-card" id="foto-preview-card" hidden>
+                        <img id="foto-preview-img" alt="Vista previa de la fotografía adjunta">
+                        <div class="foto-preview-info">
+                            <span id="foto-preview-nombre">Evidencia adjunta</span>
+                            <button type="button" class="btn-quitar-foto" id="btn-quitar-foto">Quitar foto</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-footer-actions">
+                    <button type="submit" class="submit-btn" id="btn-enviar" disabled>
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#D5F66A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M7 12L3 21L21 12L3 3L7 12ZM21 12H7"/>
+                        </svg>
+                        <span>Enviar reporte</span>
+                    </button>
+                    <p class="footer-note" id="nota-envio">Selecciona o escanea un equipo para habilitar el envío.</p>
+                </div>
+            </form>
+        </main>
+
+        <!-- Pantalla de confirmación de recepción (CA-2-4, CA-2-6) -->
+        <section class="confirmacion-section" id="vista-confirmacion" hidden aria-live="polite">
+            <div class="confirmacion-card">
+                <div class="confirmacion-icon" id="confirmacion-icon" aria-hidden="true">
+                    <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M5 13L9 17L19 7"/>
+                    </svg>
+                </div>
+                <span class="estado-aviso-badge" id="confirmacion-estado">—</span>
+                <h2 id="confirmacion-titulo">Reporte registrado</h2>
+                <p id="confirmacion-detalle"></p>
+
+                <dl class="resumen-envio">
+                    <div>
+                        <dt>Equipo</dt>
+                        <dd id="resumen-equipo">—</dd>
+                    </div>
+                    <div>
+                        <dt>Tipo de falla</dt>
+                        <dd id="resumen-tipo">—</dd>
+                    </div>
+                    <div>
+                        <dt>Hora de registro</dt>
+                        <dd id="resumen-hora">—</dd>
+                    </div>
+                </dl>
+
+                <div class="confirmacion-acciones">
+                    <button type="button" class="submit-btn link-btn" id="volver-inicio-web">Volver al inicio</button>
+                    <a href="ReportarFallas.html" class="btn-secundario-link">Reportar otra falla</a>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+    <script src="../../../shared/supabase.js"></script>
+    <script src="../../../shared/sesion.js"></script>
+    <script src="../../../shared/Datos.js"></script>
+    <script src="../../../shared/mantto-app.js"></script>
+    <script src="../../../shared/Menu.js" defer></script>
+    <script src="../../AppMobile/ReportarFallas/ReportarFallas.js"></script>
+</body>
+</html>

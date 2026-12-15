@@ -569,6 +569,7 @@ body {
 }
 
 .estado-mantenimiento,
+.estado-observaciones,
 .criticidad-media {
     background: var(--warning-bg);
     color: var(--warning-text);

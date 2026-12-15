@@ -177,6 +177,47 @@
     return data;
   }
 
+  // HU-4: lectura completa por equipo; las tablas de origen siguen siendo la fuente de verdad.
+  async function listarHistorialEquipo(equipoId) {
+    if (!equipoId) throw new Error('Selecciona un equipo para consultar su historial.');
+    async function leerPaginas(tabla, columnas, campo, valores) {
+      const grupos = Array.isArray(valores)
+        ? Array.from({ length: Math.ceil(valores.length / 100) }, function (_v, i) { return valores.slice(i * 100, (i + 1) * 100); })
+        : [valores];
+      const resultados = await Promise.all(grupos.map(async function (grupo) {
+        const filas = [];
+        for (let inicio = 0; ; inicio += 500) {
+          let consulta = db().from(tabla).select(columnas).order('id', { ascending: true }).range(inicio, inicio + 499);
+          consulta = Array.isArray(grupo) ? consulta.in(campo, grupo) : consulta.eq(campo, grupo);
+          const { data, error } = await consulta;
+          if (error) throw error;
+          filas.push(...(data || []));
+          if (!data || data.length < 500) break;
+        }
+        return filas;
+      }));
+      return resultados.flat();
+    }
+
+    const [avisos, ordenes, detenciones, seguimientos] = await Promise.all([
+      leerPaginas('avisos', 'id, equipo_id, reportado_por_id, tipo_falla, descripcion, foto_path, estado, reportado_en, prioridad, resumen_resolucion, reportado_por:usuarios!reportado_por_id(nombre)', 'equipo_id', equipoId),
+      leerPaginas('ordenes_trabajo', 'id, equipo_id, aviso_id, numero, tipo, titulo, descripcion, estado, prioridad, tecnico_id, creada_en, completada_en, tecnico:usuarios!tecnico_id(nombre)', 'equipo_id', equipoId),
+      leerPaginas('detenciones_equipo', 'id, equipo_id, aviso_id, orden_id, intervencion_id, iniciada_en, finalizada_en', 'equipo_id', equipoId),
+      leerPaginas('seguimientos_equipo', 'id, equipo_id, intervencion_origen_id, observacion, creado_en, cerrado_en', 'equipo_id', equipoId)
+    ]);
+    const intervenciones = ordenes.length
+      ? await leerPaginas('intervenciones', 'id, orden_id, tecnico_id, descripcion, iniciado_en, finalizado_en, estado, diagnostico, estado_equipo_resultante, observacion_pendiente, tecnico:usuarios!tecnico_id(nombre)', 'orden_id', ordenes.map(function (o) { return o.id; }))
+      : [];
+    const ids = intervenciones.map(function (i) { return i.id; });
+    const [tramos, movimientos] = ids.length ? await Promise.all([
+      leerPaginas('intervencion_tramos', 'id, intervencion_id, tecnico_id, turno, iniciado_en, finalizado_en, diagnostico, acciones, observaciones, estado_registro, tecnico:usuarios!tecnico_id(nombre)', 'intervencion_id', ids),
+      leerPaginas('movimientos_repuestos', 'id, intervencion_id, repuesto_id, tipo, movimiento_origen_id, cantidad, costo_unitario, tecnico_receptor_id, registrado_en, repuestos(sku, nombre, unidad), receptor:usuarios!tecnico_receptor_id(nombre)', 'intervencion_id', ids)
+    ]) : [[], []];
+    return { avisos: avisos, ordenes: ordenes, intervenciones: intervenciones, tramos: tramos,
+      movimientos: movimientos, detenciones: detenciones, seguimientos: seguimientos,
+      sincronizadoEn: new Date().toISOString() };
+  }
+
   async function contarEquiposPorEstado() {
     const { data, error } = await db()
       .from('equipos')
@@ -351,7 +392,7 @@
 
   // ---------- Avisos de anomalías (HU-2, HU-3) ----------
   async function listarAvisos(filtros) {
-    const { estado, reportadoPorId } = filtros || {};
+    const { estado, reportadoPorId, desde, hasta } = filtros || {};
     let q = db()
       .from('avisos')
       .select(
@@ -363,6 +404,8 @@
 
     if (estado) q = q.eq('estado', estado);
     if (reportadoPorId) q = q.eq('reportado_por_id', reportadoPorId);
+    if (desde) q = q.gte('reportado_en', desde);
+    if (hasta) q = q.lt('reportado_en', hasta);
 
     const { data, error } = await q;
     if (error) throw error;
@@ -557,6 +600,73 @@
     return obtenerOrden(data.id);
   }
 
+  async function listarMonitoreoOrdenes() {
+    const { data, error } = await db().from('v_monitoreo_ordenes').select('*')
+      .in('estado_orden', ['pendiente', 'asignada', 'en_progreso', 'en_espera']);
+    if (error) throw error;
+    return data || [];
+  }
+
+  async function listarPlantas() {
+    const { data, error } = await db().from('plantas').select('id, nombre').order('nombre');
+    if (error) throw error;
+    return data || [];
+  }
+
+  async function listarMonitoreoDetenciones() {
+    const { data, error } = await db().from('v_monitoreo_equipos_detenidos').select('*');
+    if (error) throw error;
+    return data || [];
+  }
+
+  async function listarSeguimientosActivos() {
+    const { data, error } = await db().from('seguimientos_equipo')
+      .select('id, equipo_id, observacion, creado_en, equipos(id, identificador, nombre, area, estado)')
+      .is('cerrado_en', null).order('creado_en', { ascending: false });
+    if (error) throw error;
+    return data || [];
+  }
+
+  async function listarUmbralesOperativos() {
+    const { data, error } = await db().from('umbrales_operativos')
+      .select('criticidad, detencion_interval');
+    if (error) throw error;
+    return data || [];
+  }
+
+  async function actualizarUmbralOperativo(criticidad, horas, usuarioId) {
+    const { data, error } = await db().from('umbrales_operativos')
+      .update({ detencion_interval: horas + ' hours', actualizado_en: new Date().toISOString(), actualizado_por: usuarioId })
+      .eq('criticidad', criticidad).select('criticidad, detencion_interval').single();
+    if (error) throw error;
+    return data;
+  }
+
+  async function cambiarResponsablePrioridad(ordenId, tecnicoId, prioridad, motivo) {
+    const { error } = await db().rpc('gestionar_orden_monitoreo', {
+      p_orden_id: ordenId,
+      p_tecnico_id: tecnicoId,
+      p_prioridad: prioridad,
+      p_motivo: motivo
+    });
+    if (error) throw error;
+  }
+
+  async function listarConflictosTramos() {
+    const { data, error } = await db().from('intervencion_tramos')
+      .select('id, intervencion_id, tecnico_id, turno, iniciado_en, finalizado_en, diagnostico, acciones, observaciones, intervenciones(orden_id, ordenes_trabajo(numero, equipos(id, identificador, nombre, area)))')
+      .eq('estado_registro', 'conflicto_sincronizacion').order('creado_en', { ascending: false });
+    if (error) throw error;
+    return data || [];
+  }
+
+  async function resolverConflictoTramo(tramoId, tipo, detalle) {
+    const { error } = await db().rpc('resolver_conflicto_tramo', {
+      p_tramo_id: tramoId, p_tipo: tipo, p_detalle: detalle
+    });
+    if (error) throw error;
+  }
+
   // ---------- Inventario (v_inventario, repuestos, existencias) ----------
   async function listarInventario() {
     const { data, error } = await db()
@@ -670,6 +780,53 @@
     return vista;
   }
 
+  async function listarIntervencionesActivasRepuestos() {
+    const { data: intervenciones, error } = await db().from('intervenciones')
+      .select('id, orden_id, tecnico_id, iniciado_en, estado')
+      .in('estado', ['en_curso', 'pendiente_relevo'])
+      .order('iniciado_en', { ascending: false });
+    if (error) throw error;
+    const lista = intervenciones || [];
+    const ordenIds = Array.from(new Set(lista.map(function (item) { return item.orden_id; })));
+    const tecnicoIds = Array.from(new Set(lista.map(function (item) { return item.tecnico_id; })));
+    if (!lista.length) return [];
+
+    const [ordenesRes, tecnicosRes] = await Promise.all([
+      db().from('ordenes_trabajo')
+        .select('id, numero, estado, equipo_id, equipos(identificador, nombre)')
+        .in('id', ordenIds),
+      db().from('usuarios').select('id, nombre').in('id', tecnicoIds)
+    ]);
+    if (ordenesRes.error) throw ordenesRes.error;
+    if (tecnicosRes.error) throw tecnicosRes.error;
+    const ordenes = new Map((ordenesRes.data || []).map(function (item) { return [item.id, item]; }));
+    const tecnicos = new Map((tecnicosRes.data || []).map(function (item) { return [item.id, item]; }));
+    return lista.filter(function (item) { return ordenes.has(item.orden_id); }).map(function (item) {
+      return Object.assign({}, item, { orden: ordenes.get(item.orden_id), tecnico: tecnicos.get(item.tecnico_id) || null });
+    });
+  }
+
+  async function listarDevolucionesPendientes() {
+    const { data, error } = await db().from('v_devoluciones_pendientes')
+      .select('entrega_id, intervencion_id, repuesto_id, cantidad_entregada, cantidad_utilizada, cantidad_conciliada, cantidad_pendiente, costo_unitario')
+      .gt('cantidad_pendiente', 0)
+      .order('intervencion_id', { ascending: true });
+    if (error) throw error;
+    return data || [];
+  }
+
+  async function registrarMovimientoRepuesto(movimiento) {
+    const { data, error } = await db().from('movimientos_repuestos')
+      .insert(movimiento).select('*').single();
+    if (!error) return data;
+    if (error.code === '23505' && movimiento.client_id) {
+      const { data: existente, error: errorLectura } = await db().from('movimientos_repuestos')
+        .select('*').eq('client_id', movimiento.client_id).maybeSingle();
+      if (!errorLectura && existente) return existente;
+    }
+    throw error;
+  }
+
   // ---------- Dashboard y Reportes Analíticos (RPC) ----------
   async function resumenOperacion() {
     const { data, error } = await db().rpc('resumen_operacion');
@@ -737,6 +894,7 @@
     listarEquipos: listarEquipos,
     obtenerEquipoPorId: obtenerEquipoPorId,
     obtenerEquipoPorCodigo: obtenerEquipoPorCodigo,
+    listarHistorialEquipo: listarHistorialEquipo,
     contarEquiposPorEstado: contarEquiposPorEstado,
     crearEquipo: crearEquipo,
     actualizarEquipo: actualizarEquipo,
@@ -757,9 +915,21 @@
     asignarTecnicosOrden: asignarTecnicosOrden,
     asignarTecnico: asignarTecnico,
     actualizarOrden: actualizarOrden,
+    listarMonitoreoOrdenes: listarMonitoreoOrdenes,
+    listarPlantas: listarPlantas,
+    listarMonitoreoDetenciones: listarMonitoreoDetenciones,
+    listarSeguimientosActivos: listarSeguimientosActivos,
+    listarUmbralesOperativos: listarUmbralesOperativos,
+    actualizarUmbralOperativo: actualizarUmbralOperativo,
+    cambiarResponsablePrioridad: cambiarResponsablePrioridad,
+    listarConflictosTramos: listarConflictosTramos,
+    resolverConflictoTramo: resolverConflictoTramo,
     listarInventario: listarInventario,
     crearRepuesto: crearRepuesto,
     actualizarRepuesto: actualizarRepuesto,
+    listarIntervencionesActivasRepuestos: listarIntervencionesActivasRepuestos,
+    listarDevolucionesPendientes: listarDevolucionesPendientes,
+    registrarMovimientoRepuesto: registrarMovimientoRepuesto,
     resumenOperacion: resumenOperacion,
     reporteAnalitico: reporteAnalitico,
     listarUsuarios: listarUsuarios,
