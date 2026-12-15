@@ -8,12 +8,14 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="Equipos.css">
+    <link rel="stylesheet" href="../../../shared/HistorialEquipo.css">
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
     <script src="../../../shared/supabase.js"></script>
     <script src="../../../shared/sesion.js"></script>
     <script src="../../../shared/ui.js"></script>
     <script src="../../../shared/Datos.js"></script>
+    <script src="../../../shared/HistorialEquipo.js"></script>
     <script src="../../../shared/Menu.js" defer></script>
 </head>
 <body>
@@ -68,6 +70,12 @@
                     <p class="card-desc" data-kpi-desc="operativo">&nbsp;</p>
                 </article>
                 <article class="metric-card">
+                    <h3 class="card-title">Operativos con observaciones</h3>
+                    <span class="indicador" style="background-color: var(--warning-text);"></span>
+                    <div class="card-value" style="color: var(--warning-text);" data-kpi="operativo_con_observaciones">—</div>
+                    <p class="card-desc" data-kpi-desc="operativo_con_observaciones">&nbsp;</p>
+                </article>
+                <article class="metric-card">
                     <h3 class="card-title">En mantenimiento</h3>
                     <span class="indicador" style="background-color: var(--warning-text);"></span>
                     <div class="card-value" style="color: var(--warning-text);" data-kpi="en_mantenimiento">—</div>
@@ -86,6 +94,7 @@
                     <div class="status-tabs" role="group" aria-label="Filtrar por estado">
                         <button type="button" class="tab active" data-estado="todos" aria-pressed="true">Todos <span class="contador" data-contador="todos">0</span></button>
                         <button type="button" class="tab" data-estado="operativo" aria-pressed="false">Operativos <span class="contador" data-contador="operativo">0</span></button>
+                        <button type="button" class="tab" data-estado="operativo_con_observaciones" aria-pressed="false">Con observaciones <span class="contador" data-contador="operativo_con_observaciones">0</span></button>
                         <button type="button" class="tab" data-estado="en_mantenimiento" aria-pressed="false">En mantenimiento <span class="contador" data-contador="en_mantenimiento">0</span></button>
                         <button type="button" class="tab" data-estado="fuera_de_servicio" aria-pressed="false">Fuera de servicio <span class="contador" data-contador="fuera_de_servicio">0</span></button>
                     </div>
@@ -191,6 +200,7 @@
                             <label for="campo-estado">Estado</label>
                             <select id="campo-estado">
                                 <option value="operativo">Operativo</option>
+                                <option value="operativo_con_observaciones" disabled>Operativo con Observaciones (se define al cerrar la intervención)</option>
                                 <option value="en_mantenimiento">En mantenimiento</option>
                                 <option value="fuera_de_servicio">Fuera de servicio</option>
                             </select>
@@ -203,6 +213,7 @@
                             <button type="submit" class="btn btn-primary" id="guardar-panel">Guardar</button>
                         </div>
                     </form>
+                    <section class="historial-equipo" id="historial-equipo-web" hidden aria-label="Historial técnico del equipo"></section>
                 </aside>
             </section>
 

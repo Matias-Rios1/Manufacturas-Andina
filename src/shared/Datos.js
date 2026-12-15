@@ -177,6 +177,47 @@
     return data;
   }
 
+  // HU-4: lectura completa por equipo; las tablas de origen siguen siendo la fuente de verdad.
+  async function listarHistorialEquipo(equipoId) {
+    if (!equipoId) throw new Error('Selecciona un equipo para consultar su historial.');
+    async function leerPaginas(tabla, columnas, campo, valores) {
+      const grupos = Array.isArray(valores)
+        ? Array.from({ length: Math.ceil(valores.length / 100) }, function (_v, i) { return valores.slice(i * 100, (i + 1) * 100); })
+        : [valores];
+      const resultados = await Promise.all(grupos.map(async function (grupo) {
+        const filas = [];
+        for (let inicio = 0; ; inicio += 500) {
+          let consulta = db().from(tabla).select(columnas).order('id', { ascending: true }).range(inicio, inicio + 499);
+          consulta = Array.isArray(grupo) ? consulta.in(campo, grupo) : consulta.eq(campo, grupo);
+          const { data, error } = await consulta;
+          if (error) throw error;
+          filas.push(...(data || []));
+          if (!data || data.length < 500) break;
+        }
+        return filas;
+      }));
+      return resultados.flat();
+    }
+
+    const [avisos, ordenes, detenciones, seguimientos] = await Promise.all([
+      leerPaginas('avisos', 'id, equipo_id, reportado_por_id, tipo_falla, descripcion, foto_path, estado, reportado_en, prioridad, resumen_resolucion, reportado_por:usuarios!reportado_por_id(nombre)', 'equipo_id', equipoId),
+      leerPaginas('ordenes_trabajo', 'id, equipo_id, aviso_id, numero, tipo, titulo, descripcion, estado, prioridad, tecnico_id, creada_en, completada_en, tecnico:usuarios!tecnico_id(nombre)', 'equipo_id', equipoId),
+      leerPaginas('detenciones_equipo', 'id, equipo_id, aviso_id, orden_id, intervencion_id, iniciada_en, finalizada_en', 'equipo_id', equipoId),
+      leerPaginas('seguimientos_equipo', 'id, equipo_id, intervencion_origen_id, observacion, creado_en, cerrado_en', 'equipo_id', equipoId)
+    ]);
+    const intervenciones = ordenes.length
+      ? await leerPaginas('intervenciones', 'id, orden_id, tecnico_id, descripcion, iniciado_en, finalizado_en, estado, diagnostico, estado_equipo_resultante, observacion_pendiente, tecnico:usuarios!tecnico_id(nombre)', 'orden_id', ordenes.map(function (o) { return o.id; }))
+      : [];
+    const ids = intervenciones.map(function (i) { return i.id; });
+    const [tramos, movimientos] = ids.length ? await Promise.all([
+      leerPaginas('intervencion_tramos', 'id, intervencion_id, tecnico_id, turno, iniciado_en, finalizado_en, diagnostico, acciones, observaciones, estado_registro, tecnico:usuarios!tecnico_id(nombre)', 'intervencion_id', ids),
+      leerPaginas('movimientos_repuestos', 'id, intervencion_id, repuesto_id, tipo, movimiento_origen_id, cantidad, costo_unitario, tecnico_receptor_id, registrado_en, repuestos(sku, nombre, unidad), receptor:usuarios!tecnico_receptor_id(nombre)', 'intervencion_id', ids)
+    ]) : [[], []];
+    return { avisos: avisos, ordenes: ordenes, intervenciones: intervenciones, tramos: tramos,
+      movimientos: movimientos, detenciones: detenciones, seguimientos: seguimientos,
+      sincronizadoEn: new Date().toISOString() };
+  }
+
   async function contarEquiposPorEstado() {
     const { data, error } = await db()
       .from('equipos')
@@ -786,6 +827,7 @@
     listarEquipos: listarEquipos,
     obtenerEquipoPorId: obtenerEquipoPorId,
     obtenerEquipoPorCodigo: obtenerEquipoPorCodigo,
+    listarHistorialEquipo: listarHistorialEquipo,
     contarEquiposPorEstado: contarEquiposPorEstado,
     crearEquipo: crearEquipo,
     actualizarEquipo: actualizarEquipo,

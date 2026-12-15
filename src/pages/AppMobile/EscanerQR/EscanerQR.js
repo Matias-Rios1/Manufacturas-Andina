@@ -13,6 +13,7 @@
 
   const ESTADOS_EQUIPO = {
     operativo: { texto: 'Operativo', clase: 'estado-operativo' },
+    operativo_con_observaciones: { texto: 'Operativo con Observaciones', clase: 'estado-observaciones' },
     en_mantenimiento: { texto: 'En mantenimiento', clase: 'estado-mantenimiento' },
     fuera_de_servicio: { texto: 'Fuera de servicio', clase: 'estado-fuera' }
   };
@@ -61,6 +62,7 @@
     fichaDescripcionWrap: document.getElementById('ficha-descripcion-wrap'),
     fichaDescripcion: document.getElementById('ficha-descripcion'),
     fichaActualizacion: document.getElementById('ficha-actualizacion'),
+    historial: document.getElementById('historial-equipo-movil'),
     btnReportarEquipo: document.getElementById('btn-reportar-equipo'),
     btnEscanearOtro: document.getElementById('btn-escanear-otro'),
     navOrdenes: document.getElementById('nav-ordenes'),
@@ -392,6 +394,12 @@
     dom.fichaActualizacion.textContent = equipo.actualizado_en
       ? 'Última actualización del registro: ' + util.fechaCorta(equipo.actualizado_en)
       : 'Registro sincronizado en MANTTO';
+
+    const puedeVerHistorial = perfil && ['tecnico', 'supervisor', 'admin', 'jefatura'].includes(perfil.rol);
+    dom.historial.hidden = !puedeVerHistorial;
+    if (puedeVerHistorial) {
+      window.mantto.historialEquipo.cargar(dom.historial, equipo, perfil, true);
+    }
 
     dom.btnReportarEquipo.href =
       '../ReportarFallas/ReportarFallas.html?equipo=' + encodeURIComponent(equipo.identificador);
