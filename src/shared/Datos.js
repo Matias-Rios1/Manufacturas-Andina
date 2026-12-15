@@ -600,6 +600,42 @@
     return obtenerOrden(data.id);
   }
 
+    return data || [];
+  }
+
+  async function actualizarUmbralOperativo(criticidad, horas, usuarioId) {
+    const { data, error } = await db().from('umbrales_operativos')
+      .update({ detencion_interval: horas + ' hours', actualizado_en: new Date().toISOString(), actualizado_por: usuarioId })
+      .eq('criticidad', criticidad).select('criticidad, detencion_interval').single();
+    if (error) throw error;
+    return data;
+  }
+
+  async function cambiarResponsablePrioridad(ordenId, tecnicoId, prioridad, motivo) {
+    const { error } = await db().rpc('gestionar_orden_monitoreo', {
+      p_orden_id: ordenId,
+      p_tecnico_id: tecnicoId,
+      p_prioridad: prioridad,
+      p_motivo: motivo
+    });
+    if (error) throw error;
+  }
+
+  async function listarConflictosTramos() {
+    const { data, error } = await db().from('intervencion_tramos')
+      .select('id, intervencion_id, tecnico_id, turno, iniciado_en, finalizado_en, diagnostico, acciones, observaciones, intervenciones(orden_id, ordenes_trabajo(numero, equipos(id, identificador, nombre, area)))')
+      .eq('estado_registro', 'conflicto_sincronizacion').order('creado_en', { ascending: false });
+    if (error) throw error;
+    return data || [];
+  }
+
+  async function resolverConflictoTramo(tramoId, tipo, detalle) {
+    const { error } = await db().rpc('resolver_conflicto_tramo', {
+      p_tramo_id: tramoId, p_tipo: tipo, p_detalle: detalle
+    });
+    if (error) throw error;
+  }
+
   // ---------- Inventario (v_inventario, repuestos, existencias) ----------
   async function listarInventario() {
     const { data, error } = await db()
